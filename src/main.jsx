@@ -1,0 +1,760 @@
+import React, { useEffect, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import "./styles.css";
+
+const groups = ["Phoenix All Care", "Bluebird Care", "Spire Home Care"];
+const clients = [
+  { name: "Toby", description: "Complex care support with seizure monitoring and falls prevention.", risks: ["Seizures", "Falls risk"] },
+  { name: "Michael T", description: "Diabetes support, medication prompts, and moving and handling guidance.", risks: ["Diabetes", "Moving & handling"] },
+  { name: "Michael P", description: "Falls risk support with daily wellbeing and medication prompting.", risks: ["Falls risk", "Medication prompt"] },
+  { name: "Aisha", description: "Nutrition support and communication needs for person-centred visits.", risks: ["Nutrition support", "Communication needs"] },
+];
+
+const generalDocs = [
+  { id: "meds", title: "Medication Policy", category: "Medication", page: 8, text: "If medication is refused, record the refusal, check capacity, contact the office, and follow escalation guidance.", status: "Awaiting" },
+  { id: "safe", title: "Safeguarding Procedure", category: "Safeguarding", page: 4, text: "Report safeguarding concerns immediately to the manager on duty and preserve factual notes.", status: "Awaiting" },
+  { id: "ppe", title: "PPE Requirements", category: "Health & Safety", page: 2, text: "Use PPE according to the care setting risk assessment and current infection control guidance.", status: "Read" },
+  { id: "fire", title: "Fire Evacuation Guidance", category: "Health & Safety", page: 6, text: "Support clients using their personal evacuation plan and call emergency services when required.", status: "Awaiting" },
+  { id: "hr", title: "Lone Working and HR Policy", category: "HR", page: 11, text: "Escalate missed calls, late visits, and lone working concerns to coordination immediately.", status: "Read" },
+];
+
+const clientDocs = [
+  { id: "care", title: "Toby Care Plan", category: "Care Plan", page: 3, text: "Toby requires calm reassurance, seizure observations, and a clear handover after any event.", priority: "Client source", status: "Awaiting" },
+  { id: "seizure", title: "Toby Seizure Plan", category: "Seizure Plan", page: 2, text: "If a seizure lasts over five minutes, follow emergency protocol and contact management.", priority: "Client source", status: "Awaiting" },
+  { id: "risk", title: "Toby Risk Assessment", category: "Risk Assessment", page: 5, text: "Falls risk increases during tiredness; keep walkways clear and supervise transfers.", priority: "Client source", status: "Read" },
+  { id: "nutrition", title: "Toby Nutrition Plan", category: "Nutrition Plan", page: 1, text: "Offer fluids regularly and record intake where prompted by the care plan.", priority: "Client source", status: "Awaiting" },
+];
+
+const uploads = [
+  { title: "Toby Seizure Plan v4", by: "Elliot James", type: "Seizure Plan", assign: "Client Library - Toby", changes: "Emergency threshold updated; new acknowledgement required", status: "Pending Manager Approval" },
+  { title: "Medication Policy 2026", by: "Nina Patel", type: "Policy", assign: "General Library", changes: "Refusal workflow clarified and escalation owners added", status: "Pending Manager Approval" },
+];
+
+const initialUsers = [
+  { id: 1, email: "carer@phoenixallcare.co.uk", name: "Amelia Carter", role: "Carer", groups: ["Phoenix All Care"], status: "Active" },
+  { id: 2, email: "coordinator@phoenixallcare.co.uk", name: "Elliot James", role: "Coordinator", groups: ["Phoenix All Care"], status: "Active" },
+  { id: 3, email: "manager@phoenixallcare.co.uk", name: "Sarah Mitchell", role: "Manager", groups: ["Phoenix All Care", "Bluebird Care", "Spire Home Care"], status: "Active" },
+  { id: 4, email: "carer@bluebirdcare.co.uk", name: "Boaz Makumbe", role: "Carer", groups: ["Bluebird Care"], status: "Active" },
+  { id: 5, email: "coordinator@bluebirdcare.co.uk", name: "Nina Patel", role: "Coordinator", groups: ["Bluebird Care"], status: "Active" },
+  { id: 6, email: "manager@bluebirdcare.co.uk", name: "Grace Williams", role: "Manager", groups: ["Bluebird Care"], status: "Active" },
+];
+
+function App() {
+  const [users, setUsers] = useState(initialUsers);
+  const [currentUser, setCurrentUser] = useState(null);
+  const [page, setPage] = useState("home");
+  const [group, setGroup] = useState(groups[0]);
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [recentOpen, setRecentOpen] = useState(false);
+  const [ack, setAck] = useState({});
+  const [activeDoc, setActiveDoc] = useState(null);
+  const [approvalState, setApprovalState] = useState({});
+  const [selectedClient, setSelectedClient] = useState(clients[0]);
+
+  const role = currentUser?.role || "Carer";
+  const canUpload = role === "Coordinator" || role === "Manager";
+  const canManage = role === "Manager";
+  const availableGroups = currentUser?.groups?.length ? currentUser.groups : [groups[0]];
+  const nav = [
+    ["home", "Home", "home"],
+    ["general-library", "General Library", "book"],
+    ["client-library", "Client Library", "folder"],
+    ["acknowledgements", "Acknowledgements", "check"],
+    ["notifications", "Notifications", "bell"],
+    ["profile", "Profile", "profile"],
+    ...(canUpload ? [["upload", "Coordinator Upload", "upload"]] : []),
+    ...(canManage ? [["manager", "Manager Dashboard", "shield"]] : []),
+  ];
+
+  function handleLogin(user) {
+    setCurrentUser(user);
+    setGroup(user.groups[0]);
+    setPage("home");
+  }
+
+  function handleLogout() {
+    setCurrentUser(null);
+    setPage("home");
+  }
+
+  if (!currentUser) return <Login users={users} onLogin={handleLogin} />;
+
+  return (
+    <div className="shell">
+      <Sidebar nav={nav} page={page} setPage={setPage} open={sidebarOpen} close={() => setSidebarOpen(false)} role={role} />
+      <main className="main">
+        {page !== "home" && page !== "general-ai" && page !== "client-ai" && <button className="global-menu" onClick={() => setSidebarOpen(true)}><Icon name="menu" /></button>}
+        {(page === "home" || page === "general-ai") && <Home setPage={setPage} user={currentUser} group={group} setGroup={setGroup} availableGroups={availableGroups} openMenu={() => setSidebarOpen(true)} recentOpen={recentOpen} setRecentOpen={setRecentOpen} activeDoc={activeDoc} setActiveDoc={setActiveDoc} selectedClient={selectedClient} setSelectedClient={setSelectedClient} />}
+        {page === "client-ai" && <AIPage type="client" setPage={setPage} user={currentUser} group={group} setGroup={setGroup} availableGroups={availableGroups} openMenu={() => setSidebarOpen(true)} activeDoc={activeDoc} setActiveDoc={setActiveDoc} recentOpen={recentOpen} setRecentOpen={setRecentOpen} selectedClient={selectedClient} setSelectedClient={setSelectedClient} />}
+        {page === "general-library" && <Library type="general" docs={generalDocs} ack={ack} setAck={setAck} activeDoc={activeDoc} setActiveDoc={setActiveDoc} />}
+        {page === "client-library" && <Library type="client" docs={clientDocs} ack={ack} setAck={setAck} activeDoc={activeDoc} setActiveDoc={setActiveDoc} />}
+        {page === "acknowledgements" && <Acknowledgements ack={ack} setAck={setAck} setActiveDoc={setActiveDoc} activeDoc={activeDoc} />}
+        {page === "notifications" && <NotificationsPage />}
+        {page === "profile" && <Profile user={currentUser} group={group} setGroup={setGroup} availableGroups={availableGroups} onLogout={handleLogout} />}
+        {page === "upload" && <Upload />}
+        {page === "manager" && canManage && <Manager approvalState={approvalState} setApprovalState={setApprovalState} users={users} setUsers={setUsers} currentUser={currentUser} setCurrentUser={setCurrentUser} setPage={setPage} />}
+      </main>
+    </div>
+  );
+}
+
+function Icon({ name }) {
+  if (name === "mic") {
+    return (
+      <span className="icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" className="mic-icon">
+          <path d="M12 14.5a3 3 0 0 0 3-3v-5a3 3 0 0 0-6 0v5a3 3 0 0 0 3 3Z" />
+          <path d="M18 10.5v1a6 6 0 0 1-12 0v-1" />
+          <path d="M12 17.5V21" />
+          <path d="M9 21h6" />
+        </svg>
+      </span>
+    );
+  }
+  const icons = { home: "⌂", spark: "✦", user: "○", book: "▤", folder: "▥", check: "✓", profile: "◌", upload: "↑", shield: "◇", bell: "!", menu: "☰", send: "→", search: "⌕" };
+  return <span className="icon" aria-hidden="true">{icons[name] || "•"}</span>;
+}
+
+function Login({ users, onLogin }) {
+  const [mode, setMode] = useState("password");
+  const [email, setEmail] = useState("carer@phoenixallcare.co.uk");
+  const [error, setError] = useState("");
+  const [sentCode, setSentCode] = useState("");
+  const [enteredCode, setEnteredCode] = useState("");
+
+  function submit() {
+    const match = users.find((user) => user.email.toLowerCase() === email.trim().toLowerCase());
+    if (!match) {
+      setError("No invite found for this email. Please contact your manager.");
+      return;
+    }
+    setError("");
+    onLogin(match);
+  }
+
+  function sendCode() {
+    const match = users.find((user) => user.email.toLowerCase() === email.trim().toLowerCase());
+    if (!email.trim()) {
+      setError("Enter your email address to receive a one-time login code.");
+      return;
+    }
+    if (!match) {
+      setError("No invite found for this email. Please contact your manager.");
+      return;
+    }
+    const code = Array.from({ length: 6 }, () => "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[Math.floor(Math.random() * 32)]).join("");
+    setError("");
+    setSentCode(code);
+    setEnteredCode("");
+  }
+
+  function submitCode() {
+    const match = users.find((user) => user.email.toLowerCase() === email.trim().toLowerCase());
+    if (!match) {
+      setError("No invite found for this email. Please contact your manager.");
+      return;
+    }
+    if (!sentCode || enteredCode.trim().toUpperCase() !== sentCode) {
+      setError("Enter the latest one-time code sent to this email.");
+      return;
+    }
+    setError("");
+    onLogin(match);
+  }
+
+  if (mode === "code") {
+    return (
+      <div className="login-page">
+        <section className="login-panel">
+          <img className="login-logo" src="/care-companion-logo.png" alt="Care Companion" />
+          <h1>One-time code</h1>
+          <label>Email<input value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <button className="primary wide" onClick={sendCode}>Send code</button>
+          {sentCode && (
+            <section className="mock-email">
+              <span>Email sent</span>
+              <strong>{sentCode}</strong>
+            </section>
+          )}
+          {sentCode && <label>One-time code<input value={enteredCode} onChange={(e) => setEnteredCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === "Enter" && submitCode()} placeholder="Enter code from email" /></label>}
+          {error && <p className="form-error">{error}</p>}
+          {sentCode && <button className="primary wide" onClick={submitCode}>Continue</button>}
+          <button className="link" onClick={() => { setMode("password"); setError(""); }}>Back to password login</button>
+        </section>
+      </div>
+    );
+  }
+
+  return (
+    <div className="login-page">
+      <section className="login-panel">
+        <img className="login-logo" src="/care-companion-logo.png" alt="Care Companion" />
+        <h1>Log in</h1>
+        <label>Email<input value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} /></label>
+        <label>Password<input type="password" defaultValue="password" /></label>
+        {error && <p className="form-error">{error}</p>}
+        <button className="primary wide" onClick={submit}>Login</button>
+        <button className="link">Forgot password</button>
+        <button className="code-card" onClick={() => { setMode("code"); setError(""); }}>
+          <div>
+            <strong>Get a one-time login code</strong>
+          </div>
+        </button>
+      </section>
+    </div>
+  );
+}
+
+function Sidebar({ nav, page, setPage, open, close, role }) {
+  return (
+    <>
+      <aside className={`sidebar ${open ? "open" : ""}`}>
+        <div className="sidebar-head">
+          <img className="sidebar-logo" src="/care-companion-logo.png" alt="Care Companion" />
+          <div><strong>Care Companion</strong><span>{role}</span></div>
+          <button className="drawer-close" onClick={close} aria-label="Close menu">x</button>
+        </div>
+        <nav>{nav.map(([id, label, icon]) => <button key={id} className={page === id ? "active" : ""} onClick={() => { setPage(id); close(); }}><Icon name={icon} />{label}</button>)}</nav>
+      </aside>
+      {open && <button className="scrim" onClick={close} aria-label="Close menu" />}
+    </>
+  );
+}
+
+function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recentOpen, setRecentOpen, activeDoc, setActiveDoc, selectedClient, setSelectedClient }) {
+  const [query, setQuery] = useState("");
+  const [messages, setMessages] = useState([]);
+  const [listening, setListening] = useState(false);
+  const [mode, setMode] = useState({ type: "general", client: null });
+  const [modeOpen, setModeOpen] = useState(false);
+  const [clientSearchOpen, setClientSearchOpen] = useState(false);
+  const [recentClients, setRecentClients] = useState(clients.slice(0, 2));
+  const [answerContext, setAnswerContext] = useState(null);
+  const inputRef = useRef(null);
+  const voiceTimer = useRef(null);
+  const firstName = user.name.split(" ")[0];
+  const generalPrompts = ["Medication refusal procedure", "PPE requirements", "Safeguarding concern", "Fire evacuation guidance", "Moving and handling guidance", "HR policy question"];
+
+  useEffect(() => () => clearTimeout(voiceTimer.current), []);
+
+  function ask(prompt) {
+    const cleanPrompt = prompt.trim();
+    if (!cleanPrompt) return;
+    setMessages((current) => [
+      ...current,
+      { from: "user", text: cleanPrompt },
+      { from: "bossy", text: mode.type === "client" ? `For ${mode.client.name}, prioritise the client care plan first, then use company guidance as supporting information.` : "Follow the approved company guidance: check immediate safety, record the facts clearly, escalate to management when required, and document the outcome in the care record." },
+    ]);
+    setAnswerContext(mode);
+    setQuery("");
+    setRecentOpen(false);
+  }
+
+  function toggleVoice() {
+    if (listening) {
+      clearTimeout(voiceTimer.current);
+      setListening(false);
+      return;
+    }
+    const transcript = mode.type === "client" ? `What should I check first for ${mode.client.name}?` : "What should I do if medication is refused?";
+    setListening(true);
+    setQuery("");
+    voiceTimer.current = setTimeout(() => {
+      setListening(false);
+      setQuery(transcript);
+      ask(transcript);
+    }, 1100);
+  }
+  const visibleGeneralPrompts = generalPrompts.slice(0, 2);
+  const modeLabel = mode.type === "client" ? mode.client.name : "General";
+
+  function chooseGeneralMode() {
+    setMode({ type: "general", client: null });
+    setModeOpen(false);
+  }
+
+  function chooseClientMode(nextClient) {
+    setSelectedClient(nextClient);
+    setMode({ type: "client", client: nextClient });
+    setRecentClients((current) => [nextClient, ...current.filter((item) => item.name !== nextClient.name)].slice(0, 2));
+    setModeOpen(false);
+    setPage("client-ai");
+  }
+
+  function searchClientMode() {
+    setModeOpen(false);
+    setClientSearchOpen(true);
+  }
+
+  const answerDocs = answerContext?.type === "client" ? [clientDocs[0], clientDocs[2], clientDocs[1], clientDocs[3], generalDocs[0]] : [generalDocs[0], generalDocs[2], generalDocs[1]];
+
+  function resetChat() {
+    clearTimeout(voiceTimer.current);
+    setListening(false);
+    setMessages([]);
+    setQuery("");
+    setActiveDoc(null);
+    setAnswerContext(null);
+  }
+
+  return (
+    <div className={`ai-layout bossy-page home-general ${activeDoc ? "document-open" : ""}`}>
+      <section className="home-page">
+        <header className="home-topbar">
+          <div className="home-brand"><img src="/care-companion-logo.png" alt="Care Companion" /></div>
+          <div className="home-spacer" />
+          <label className="top-select">
+            <select className="group-switch" value={group} onChange={(e) => setGroup(e.target.value)}>{availableGroups.map((g) => <option key={g}>{g}</option>)}</select>
+            <span>Current Group</span>
+          </label>
+          <button className="icon-button menu-only" onClick={openMenu}><Icon name="menu" /></button>
+        </header>
+        {messages.length > 0 && <div className="new-chat-row"><button className="ghost new-chat-button" onClick={resetChat}>Back</button><button className="ghost new-chat-button" onClick={resetChat}><Icon name="spark" />New chat</button></div>}
+        {messages.length === 0 ? (
+          <section className="bossy-start">
+            <h1>Hi {firstName}, I'm Bossy.</h1>
+            <p>Choose one of the actions below or ask me any question based on your approved care documents.</p>
+            <div className="chatgpt-composer">
+              <input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Ask Bossy" placeholder="Ask Bossy..." onKeyDown={(e) => e.key === "Enter" && ask(query)} />
+              <div className="mode-control">
+                <button className={`mode-pill ${mode.type === "client" ? "client-mode" : ""}`} onClick={() => setModeOpen(!modeOpen)}>{modeLabel}</button>
+                {modeOpen && <ModeMenu clients={recentClients} onSelect={chooseClientMode} onConfigure={searchClientMode} onGeneral={chooseGeneralMode} />}
+              </div>
+              <button className={`composer-mic ${listening ? "listening" : ""}`} onClick={toggleVoice} aria-label="Use voice input"><Icon name="mic" /></button>
+              <button className="composer-action" onClick={() => ask(query || generalPrompts[0])}><Icon name="send" /></button>
+            </div>
+            {listening && <p className="voice-state">listening...</p>}
+            <div className="initial-suggestions">
+              <button className="suggestion purple-suggestion" onClick={() => inputRef.current?.focus()}>
+                <Icon name="spark" />
+                <span>Ask Bossy General Query</span>
+              </button>
+              <button className="suggestion green-suggestion" onClick={() => setPage("client-ai")}>
+                <Icon name="user" />
+                <span>Ask Bossy Client Query</span>
+              </button>
+            </div>
+            <div className="initial-suggestions general-prompts">
+              {visibleGeneralPrompts.map((prompt) => <button key={prompt} className="suggestion purple-suggestion" onClick={() => ask(prompt)}><Icon name="spark" /><span>{prompt}</span></button>)}
+            </div>
+            <p className="home-guidance">Approved document-based guidance only. Always verify with management and use professional judgement.</p>
+          </section>
+        ) : (
+          <section className="home-chat">
+            <div className="chat-thread">
+              {messages.map((message, index) => <ChatBubble key={`${message.from}-${index}`} message={message} user={user} />)}
+              <SourceCards docs={answerDocs} setActiveDoc={setActiveDoc} clientFirst={answerContext?.type === "client"} />
+              {answerContext?.type === "client" && <p className="priority-notice">Client-specific guidance is prioritised over general company guidance.</p>}
+            </div>
+            <div className="chatgpt-composer chat-bottom-composer">
+              <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Ask Bossy follow up" placeholder="Ask Bossy..." onKeyDown={(e) => e.key === "Enter" && ask(query)} />
+              <div className="mode-control">
+                <button className={`mode-pill ${mode.type === "client" ? "client-mode" : ""}`} onClick={() => setModeOpen(!modeOpen)}>{modeLabel}</button>
+                {modeOpen && <ModeMenu clients={recentClients} onSelect={chooseClientMode} onConfigure={searchClientMode} onGeneral={chooseGeneralMode} />}
+              </div>
+              <button className={`composer-mic ${listening ? "listening" : ""}`} onClick={toggleVoice} aria-label="Use voice input"><Icon name="mic" /></button>
+              <button className="composer-action" onClick={() => ask(query)}><Icon name="send" /></button>
+            </div>
+            {listening && <p className="voice-state chat-voice-state">listening...</p>}
+          </section>
+        )}
+        <RecentChats open={recentOpen} setOpen={setRecentOpen} />
+        {clientSearchOpen && <ClientSearchModal onClose={() => setClientSearchOpen(false)} onGeneral={chooseGeneralMode} onSelect={(clientFromSearch) => { chooseClientMode(clientFromSearch); setClientSearchOpen(false); }} />}
+      </section>
+      <DocumentPanel doc={activeDoc} close={() => setActiveDoc(null)} />
+    </div>
+  );
+}
+
+function ChatBubble({ message, user }) {
+  const isUser = message.from === "user";
+  return (
+    <article className={`chat-bubble ${isUser ? "you" : "bossy"}`}>
+      <div className="chat-avatar">{isUser ? (user?.name?.[0] || "Y") : <img src="/care-companion-logo.png" alt="" />}</div>
+      <div>
+        <strong>{isUser ? "You" : "Bossy"}</strong>
+        <p>{message.text}</p>
+      </div>
+    </article>
+  );
+}
+
+function NotificationsPage() {
+  return (
+    <div className="page narrow">
+      <div className="page-head"><span className="eyebrow">Management communication</span><h1>Notifications</h1></div>
+      <section className="notification-list">
+      {["Please review updated medication policy", "Toby Seizure Plan updated - acknowledgement required"].map((n, i) => (
+        <div className="note" key={n}><strong>{n}</strong><button className="link">Open document</button><small>{i ? "Reminder due today" : "Acknowledgement requested"}</small></div>
+      ))}
+      </section>
+    </div>
+  );
+}
+
+function RecentChats({ open, setOpen }) {
+  return (
+    <section className="section-block">
+      <div className="section-title"><h2>Recent chats</h2><button className="link" onClick={() => setOpen(!open)}>{open ? "Hide" : "View All ->"}</button></div>
+      {open && <div className="chat-list">{["Medication refusal process", "Toby seizure protocol", "Safeguarding concern wording"].map((c) => <button key={c} className="row-card">{c}<span>Bossy</span></button>)}</div>}
+    </section>
+  );
+}
+
+function AIPage({ type, setPage, user, group, setGroup, availableGroups, openMenu, activeDoc, setActiveDoc, recentOpen, setRecentOpen, selectedClient, setSelectedClient }) {
+  const isClient = type === "client";
+  const [recentClients, setRecentClients] = useState(clients.slice(0, 2));
+  const [modeOpen, setModeOpen] = useState(false);
+  const [clientSearchOpen, setClientSearchOpen] = useState(false);
+  const [messages, setMessages] = useState([]);
+  const [query, setQuery] = useState("");
+  const [listening, setListening] = useState(false);
+  const voiceTimer = useRef(null);
+  const client = selectedClient || clients[0];
+  const docs = isClient ? [clientDocs[0], clientDocs[2], clientDocs[1], clientDocs[3], generalDocs[0]] : [generalDocs[0], generalDocs[1]];
+  const prompts = isClient ? [`What should I check first for ${client.name}?`, `${client.name} medication guidance`, `${client.name} risk assessment`, `${client.name} care plan summary`] : ["Medication refusal procedure", "Fire evacuation guidance", "Safeguarding concern", "PPE requirements"];
+  const visibleClientPrompts = prompts.slice(0, 2);
+
+  useEffect(() => () => clearTimeout(voiceTimer.current), []);
+
+  function ask(prompt) {
+    const cleanPrompt = prompt.trim();
+    if (!cleanPrompt) return;
+    setMessages((m) => [...m, { from: "user", text: cleanPrompt }, { from: "bossy", text: isClient ? `For ${client.name}, use the client care plan first, then risk assessments, medication guidance, and supporting documents before referring to general company policy.` : "Follow the approved policy: record the facts, check immediate safety, escalate to management, and document the outcome in the care record." }]);
+    setQuery("");
+    setRecentOpen(true);
+  }
+
+  function toggleVoice() {
+    if (listening) {
+      clearTimeout(voiceTimer.current);
+      setListening(false);
+      return;
+    }
+    const transcript = isClient ? `What should I check first for ${client.name}?` : "What should I do if medication is refused?";
+    setListening(true);
+    setQuery("");
+    voiceTimer.current = setTimeout(() => {
+      setListening(false);
+      setQuery(transcript);
+      ask(transcript);
+    }, 1100);
+  }
+
+  function selectClient(nextClient) {
+    setSelectedClient(nextClient);
+    setRecentClients((current) => [nextClient, ...current.filter((item) => item.name !== nextClient.name)].slice(0, 2));
+    setModeOpen(false);
+    setClientSearchOpen(false);
+  }
+
+  function configureClientSearch() {
+    setModeOpen(false);
+    setClientSearchOpen(true);
+  }
+
+  function chooseGeneralFromClient() {
+    setModeOpen(false);
+    setPage("home");
+  }
+
+  function resetChat() {
+    clearTimeout(voiceTimer.current);
+    setListening(false);
+    setMessages([]);
+    setQuery("");
+    setActiveDoc(null);
+  }
+
+  function backToStart() {
+    resetChat();
+    setPage("home");
+  }
+
+  return (
+    <div className={`ai-layout bossy-page home-general ${activeDoc ? "document-open" : ""} ${isClient ? "green-theme" : "purple-theme"}`}>
+      <section className="home-page">
+        <header className="home-topbar">
+          <div className="home-brand"><img src="/care-companion-logo.png" alt="Care Companion" /></div>
+          <div className="home-spacer" />
+          <label className="top-select">
+            <select className="group-switch" value={group} onChange={(e) => setGroup(e.target.value)}>{availableGroups.map((g) => <option key={g}>{g}</option>)}</select>
+            <span>Current Group</span>
+          </label>
+          <button className="icon-button menu-only" onClick={openMenu}><Icon name="menu" /></button>
+        </header>
+        {messages.length > 0 && <div className="new-chat-row"><button className="ghost new-chat-button" onClick={backToStart}>Back</button><button className="ghost new-chat-button" onClick={resetChat}><Icon name="spark" />New chat</button></div>}
+        {messages.length === 0 ? (
+          <section className="bossy-start">
+            <h1>Ask Bossy About {client.name}</h1>
+            <p>Client-specific care guidance prioritised from {client.name}'s approved documents.</p>
+            <div className="risk-strip">{client.risks.map((risk) => <span key={risk}>{risk}</span>)}</div>
+            <div className="chatgpt-composer">
+              <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Ask Bossy" placeholder={`Ask about ${client.name}...`} onKeyDown={(e) => e.key === "Enter" && ask(query)} />
+              <div className="mode-control">
+                <button className="mode-pill client-mode" onClick={() => setModeOpen(!modeOpen)}>{client.name}</button>
+                {modeOpen && <ModeMenu clients={recentClients} onSelect={selectClient} onConfigure={configureClientSearch} onGeneral={chooseGeneralFromClient} />}
+              </div>
+              <button className={`composer-mic ${listening ? "listening" : ""}`} onClick={toggleVoice} aria-label="Use voice input"><Icon name="mic" /></button>
+              <button className="composer-action" onClick={() => ask(query || prompts[0])}><Icon name="send" /></button>
+            </div>
+            {listening && <p className="voice-state">listening...</p>}
+            <div className="initial-suggestions">
+              {visibleClientPrompts.map((p) => <button key={p} className="suggestion green-suggestion" onClick={() => ask(p)}><Icon name="user" /><span>{p}</span></button>)}
+            </div>
+            <p className="home-guidance">Client-specific guidance is prioritised over general company guidance.</p>
+          </section>
+        ) : (
+          <section className="home-chat">
+            <div className="chat-thread">
+              {messages.map((message, index) => <ChatBubble key={`${message.from}-${index}`} message={message} user={user} />)}
+              <SourceCards docs={docs} setActiveDoc={setActiveDoc} clientFirst={isClient} />
+              <p className="priority-notice">Client-specific guidance is prioritised over general company guidance.</p>
+            </div>
+            <div className="chatgpt-composer chat-bottom-composer">
+              <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Ask Bossy follow up" placeholder={`Ask about ${client.name}...`} onKeyDown={(e) => e.key === "Enter" && ask(query)} />
+              <div className="mode-control">
+                <button className="mode-pill client-mode" onClick={() => setModeOpen(!modeOpen)}>{client.name}</button>
+                {modeOpen && <ModeMenu clients={recentClients} onSelect={selectClient} onConfigure={configureClientSearch} onGeneral={chooseGeneralFromClient} />}
+              </div>
+              <button className={`composer-mic ${listening ? "listening" : ""}`} onClick={toggleVoice} aria-label="Use voice input"><Icon name="mic" /></button>
+              <button className="composer-action" onClick={() => ask(query)}><Icon name="send" /></button>
+            </div>
+            {listening && <p className="voice-state chat-voice-state">listening...</p>}
+          </section>
+        )}
+        <RecentChats open={recentOpen} setOpen={setRecentOpen} />
+      </section>
+      <DocumentPanel doc={activeDoc} close={() => setActiveDoc(null)} />
+      {clientSearchOpen && <ClientSearchModal onClose={() => setClientSearchOpen(false)} onGeneral={chooseGeneralFromClient} onSelect={selectClient} />}
+    </div>
+  );
+}
+
+function ModeMenu({ clients, onSelect, onConfigure, onGeneral }) {
+  return (
+    <div className="mode-menu">
+      {onGeneral && <button onClick={onGeneral}><strong>General</strong><span>Company policies and general care guidance</span></button>}
+      {clients.map((item) => <button key={item.name} onClick={() => onSelect(item)}><strong>{item.name}</strong><span>{item.description}</span></button>)}
+      <button className="configure-option" onClick={onConfigure}>Search</button>
+    </div>
+  );
+}
+
+function ClientSearchModal({ onClose, onSelect, onGeneral }) {
+  const [query, setQuery] = useState("");
+  const matches = clients.filter((client) => client.name.toLowerCase().includes(query.toLowerCase()) || client.description.toLowerCase().includes(query.toLowerCase()));
+
+  return (
+    <div className="modal-backdrop">
+      <section className="client-search-modal">
+        <div className="modal-head">
+          <div><span className="eyebrow">Care context</span><h2>Search client</h2></div>
+          <button className="drawer-close" onClick={onClose} aria-label="Close client search">x</button>
+        </div>
+        <input value={query} onChange={(e) => setQuery(e.target.value)} autoFocus placeholder="Search by client name or support need" />
+        <div className="client-search-results">
+          {matches.map((client) => (
+            <button key={client.name} onClick={() => onSelect(client)}>
+              <strong>{client.name}</strong>
+              <span>{client.description}</span>
+              <em>{client.risks.join(" · ")}</em>
+            </button>
+          ))}
+        </div>
+        <button className="ghost wide" onClick={() => { onGeneral(); onClose(); }}>Stay on General</button>
+      </section>
+    </div>
+  );
+}
+
+function ClientSelector({ client, setClient, inputRef }) {
+  const [query, setQuery] = useState("Toby");
+  const matches = clients.filter((c) => c.name.toLowerCase().includes(query.toLowerCase()) || (query.toLowerCase() === "michael" && c.name.startsWith("Michael")));
+  return (
+    <div className="client-box">
+      <label>Search/select client<input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Try Michael" /></label>
+      <div className="client-options">{matches.map((c) => <button key={c.name} className={client?.name === c.name ? "selected" : ""} onClick={() => setClient(c)}><strong>{c.name}</strong><span>{c.description}</span></button>)}</div>
+      {client && <div className="risk-strip"><strong>Selected client: {client.name}</strong>{client.risks.map((r) => <span key={r}>{r}</span>)}</div>}
+    </div>
+  );
+}
+
+function SourceCards({ docs, setActiveDoc, clientFirst }) {
+  return <div className="sources">{docs.map((doc, index) => <button key={doc.id} className={`source-card ${doc.priority ? "client-source" : ""}`} onClick={() => setActiveDoc(doc)}><strong>{doc.title}</strong><span>{doc.priority || "General policy"} · Page {doc.page}</span>{clientFirst && index === 0 && <em>Highest priority</em>}</button>)}</div>;
+}
+
+function DocumentPanel({ doc, close }) {
+  if (!doc) return <aside className="doc-panel hidden"><div className="empty-doc">Click a source to open the document panel.</div></aside>;
+  return (
+    <aside className="doc-panel">
+      <div className="doc-top"><div><strong>{doc.title}</strong><span>PDF mock · jumped to page {doc.page}</span></div><button className="icon-button" onClick={close}>x</button></div>
+      <div className="doc-tools"><input placeholder="Search within document" defaultValue={doc.text.split(" ")[0]} /><button className="ghost">Find</button></div>
+      <div className="pdf-page">
+        <div className="pdf-bar">react-pdf style viewer · Page {doc.page}</div>
+        <p>Section {doc.page}.2</p>
+        <p className="muted-lines">This area represents surrounding PDF content, automatically scrolled near the cited paragraph.</p>
+        <mark>{doc.text}</mark>
+        <p className="muted-lines">Further policy detail continues below with version control and review ownership.</p>
+      </div>
+    </aside>
+  );
+}
+
+function Library({ type, docs, ack, setAck, activeDoc, setActiveDoc }) {
+  const [query, setQuery] = useState("");
+  const cats = type === "general" ? ["Policies", "Medication", "Safeguarding", "Health & Safety", "Moving & Handling", "HR", "Complex Care"] : ["Care Plan", "Risk Assessment", "Medication Plan", "Communication Plan", "Nutrition Plan", "Seizure Plan", "Supporting Documents"];
+  const filtered = docs.filter((d) => d.title.toLowerCase().includes(query.toLowerCase()) || d.category.toLowerCase().includes(query.toLowerCase()));
+  return (
+    <div className="ai-layout">
+      <section className="chat-pane">
+        <div className="page-head"><span className="eyebrow">{type === "client" ? "Client-specific documents" : "Company-wide documents"}</span><h1>{type === "client" ? "Client Library" : "General Library"}</h1></div>
+        <div className="search"><Icon name="search" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={type === "client" ? "Search within client documents" : "Search company documents"} /></div>
+        <div className="category-row">{cats.map((c) => <button key={c}>{c}</button>)}</div>
+        <div className="doc-list">{filtered.map((doc) => <DocumentRow key={doc.id} doc={doc} ack={ack} setAck={setAck} setActiveDoc={setActiveDoc} />)}</div>
+      </section>
+      <DocumentPanel doc={activeDoc} close={() => setActiveDoc(null)} />
+    </div>
+  );
+}
+
+function DocumentRow({ doc, ack, setAck, setActiveDoc }) {
+  const read = ack[doc.id] || doc.status === "Read";
+  return (
+    <article className={`doc-row ${doc.priority ? "client-source" : ""}`}>
+      <button onClick={() => setActiveDoc(doc)}><strong>{doc.title}</strong><span>{doc.category} · page {doc.page} · highlighted reference available</span></button>
+      <button className={read ? "read" : "primary"} onClick={() => setAck((a) => ({ ...a, [doc.id]: true }))}>{read ? "Read ✓" : "Read/Acknowledge"}</button>
+    </article>
+  );
+}
+
+function Profile({ user, group, setGroup, availableGroups, onLogout }) {
+  return (
+    <div className="page narrow">
+      <section className="profile-card">
+        <img className="profile-logo" src="/care-companion-logo.png" alt="Care Companion" />
+        <h1>{user.name}</h1>
+        <div className="readonly-field"><span>Email</span><strong>{user.email}</strong></div>
+        <div className="readonly-field"><span>Role assigned by manager invite</span><strong>{user.role}</strong></div>
+        <label>Current Group<select value={group} onChange={(e) => setGroup(e.target.value)}>{availableGroups.map((g) => <option key={g}>{g}</option>)}</select></label>
+      </section>
+      <InfoColumns />
+      <button className="danger wide" onClick={onLogout}>Logout</button>
+    </div>
+  );
+}
+
+function Acknowledgements({ ack, setAck, setActiveDoc, activeDoc }) {
+  const awaiting = [...generalDocs, ...clientDocs].filter((doc) => !(ack[doc.id] || doc.status === "Read"));
+  return (
+    <div className="ai-layout">
+      <section className="chat-pane">
+        <div className="page-head"><span className="eyebrow">Required reading</span><h1>Acknowledgements</h1></div>
+        <p className="intro">Documents awaiting acknowledgement from management and client care updates.</p>
+        <div className="doc-list">{awaiting.map((doc) => <DocumentRow key={doc.id} doc={doc} ack={ack} setAck={setAck} setActiveDoc={setActiveDoc} />)}</div>
+      </section>
+      <DocumentPanel doc={activeDoc} close={() => setActiveDoc(null)} />
+    </div>
+  );
+}
+
+function InfoColumns() {
+  return <section className="card-grid"><div className="soft-card"><h2>Messages from management</h2><p>Please review the medication update before Friday.</p></div><div className="soft-card"><h2>Documents awaiting acknowledgement</h2><p>Toby Seizure Plan, Medication Policy 2026</p></div><div className="soft-card"><h2>Recent activity</h2><p>Asked Bossy about seizure escalation and opened source page 2.</p></div></section>;
+}
+
+function Upload() {
+  return (
+    <div className="page narrow">
+      <div className="page-head"><span className="eyebrow">Coordinator workflow</span><h1>Upload document for approval</h1></div>
+      <section className="form-card">
+        {["Document type", "Upload file", "Select client", "Notes"].map((f) => <label key={f}>{f}<input placeholder={f === "Upload file" ? "Choose file..." : ""} /></label>)}
+        <label>Assign to<select><option>General Library</option><option>Client Library</option></select></label>
+        <button className="primary wide">Submit for approval</button>
+        <p className="status-pill">Pending Manager Approval</p>
+      </section>
+    </div>
+  );
+}
+
+function Manager({ approvalState, setApprovalState, users, setUsers, currentUser, setCurrentUser, setPage }) {
+  return (
+    <div className="page">
+      <div className="page-head"><span className="eyebrow">Manager-only interface</span><h1>Manager Dashboard</h1></div>
+      <section className="metric-grid">{["Upload document", "Pending approvals", "AI Knowledge Base", "User management", "Audit logs"].map((m) => <button key={m} className="metric">{m}</button>)}</section>
+      <UserManagement users={users} setUsers={setUsers} currentUser={currentUser} setCurrentUser={setCurrentUser} setPage={setPage} />
+      <section className="workflow"><h2>Approval workflow</h2><p>Coordinator uploads document &gt; Pending Manager Approval &gt; Manager reviews document &gt; Push to AI Knowledge Base &gt; Active Knowledge &gt; Bossy can use it in responses</p></section>
+      <div className="card-grid two">{uploads.map((u, i) => <article className="approval-card" key={u.title}><h2>{u.title}</h2><p>Uploaded by {u.by}</p><p>{u.type} · {u.assign}</p><strong>Detected changes</strong><p>{u.changes}</p><div className="actions"><button className="ghost">Preview</button><button className="danger">Reject</button><button className="primary" onClick={() => setApprovalState((s) => ({ ...s, [i]: true }))}>Push to AI Knowledge Base</button></div>{approvalState[i] && <p className="active-status">Active - Bossy can now use this document</p>}</article>)}</div>
+      <section className="knowledge-lanes">{["Pending documents", "Active AI Knowledge", "Archived versions"].map((l) => <div key={l}><h2>{l}</h2><p>{l === "Active AI Knowledge" ? "Medication Policy, Toby Care Plan" : "Versioned document controls"}</p></div>)}</section>
+    </div>
+  );
+}
+
+function UserManagement({ users, setUsers, currentUser, setCurrentUser, setPage }) {
+  const [invite, setInvite] = useState({ email: "", name: "", role: "Carer", group: groups[0] });
+  const [message, setMessage] = useState("");
+
+  function sendInvite() {
+    if (!invite.email.trim() || !invite.name.trim()) {
+      setMessage("Add a name and email before sending an invite.");
+      return;
+    }
+
+    const normalizedEmail = invite.email.trim().toLowerCase();
+    const invitedUser = {
+      id: Date.now(),
+      email: normalizedEmail,
+      name: invite.name.trim(),
+      role: invite.role,
+      groups: [invite.group],
+      status: "Invited",
+    };
+
+    setUsers((existing) => {
+      const withoutDuplicate = existing.filter((user) => user.email.toLowerCase() !== normalizedEmail);
+      return [...withoutDuplicate, invitedUser];
+    });
+    setMessage(`Invite sent. This email will login as ${invite.role}.`);
+    setInvite({ email: "", name: "", role: "Carer", group: groups[0] });
+  }
+
+  function updateRole(email, role) {
+    setUsers((existing) => existing.map((user) => user.email === email ? { ...user, role } : user));
+    if (currentUser.email === email) {
+      const updatedUser = { ...currentUser, role };
+      setCurrentUser(updatedUser);
+      if (role !== "Manager") setPage("home");
+    }
+    setMessage(`${email} will now login as ${role}.`);
+  }
+
+  function resendInvite(email, role) {
+    setMessage(`Invite resent. ${email} will login as ${role}.`);
+  }
+
+  return (
+    <section className="user-management">
+      <div className="section-title"><div><span className="eyebrow">User management</span><h2>Invite and edit users</h2></div></div>
+      <div className="invite-form">
+        <label>Name<input value={invite.name} onChange={(e) => setInvite({ ...invite, name: e.target.value })} placeholder="New user name" /></label>
+        <label>Email address<input value={invite.email} onChange={(e) => setInvite({ ...invite, email: e.target.value })} placeholder="new.user@company.co.uk" /></label>
+        <label>Role<select value={invite.role} onChange={(e) => setInvite({ ...invite, role: e.target.value })}><option>Carer</option><option>Coordinator</option><option>Manager</option></select></label>
+        <label>Company/group<select value={invite.group} onChange={(e) => setInvite({ ...invite, group: e.target.value })}>{groups.map((g) => <option key={g}>{g}</option>)}</select></label>
+        <button className="primary wide" onClick={sendInvite}>Send invite</button>
+      </div>
+      {message && <p className="active-status">{message}</p>}
+      <div className="user-list">
+        {users.map((user) => (
+          <article className="user-row" key={user.email}>
+            <div><strong>{user.name}</strong><span>{user.email}</span></div>
+            <div><span>Group</span><strong>{user.groups.join(", ")}</strong></div>
+            <label>Role<select value={user.role} onChange={(e) => updateRole(user.email, e.target.value)}><option>Carer</option><option>Coordinator</option><option>Manager</option></select></label>
+            <div><span>Status</span><strong>{user.status}</strong></div>
+            <button className="ghost" onClick={() => resendInvite(user.email, user.role)}>Resend invite</button>
+          </article>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+createRoot(document.getElementById("root")).render(<App />);
