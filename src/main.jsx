@@ -18,14 +18,41 @@ const generalDocs = [
   { id: "hr", title: "Lone Working and HR Policy", category: "HR", page: 11, text: "Escalate missed calls, late visits, and lone working concerns to coordination immediately.", status: "Read" },
 ];
 
-const clientDocs = [
-  { id: "care", title: "Toby Care Plan", category: "Care Plan", page: 3, text: "Toby requires calm reassurance, seizure observations, and a clear handover after any event.", priority: "Client source", status: "Awaiting" },
-  { id: "seizure", title: "Toby Seizure Plan", category: "Seizure Plan", page: 2, text: "If a seizure lasts over five minutes, follow emergency protocol and contact management.", priority: "Client source", status: "Awaiting" },
-  { id: "risk", title: "Toby Risk Assessment", category: "Risk Assessment", page: 5, text: "Falls risk increases during tiredness; keep walkways clear and supervise transfers.", priority: "Client source", status: "Read" },
-  { id: "nutrition", title: "Toby Nutrition Plan", category: "Nutrition Plan", page: 1, text: "Offer fluids regularly and record intake where prompted by the care plan.", priority: "Client source", status: "Awaiting" },
-];
+const clientDocuments = {
+  Toby: [
+    { id: "toby-care", client: "Toby", title: "Toby Care Plan", category: "Care Plan", page: 3, text: "Toby requires calm reassurance, seizure observations, and a clear handover after any event.", priority: "Client source", status: "Awaiting" },
+    { id: "toby-risk", client: "Toby", title: "Toby Risk Assessment", category: "Risk Assessment", page: 5, text: "Falls risk increases during tiredness; keep walkways clear and supervise transfers.", priority: "Client source", status: "Read" },
+    { id: "toby-medication", client: "Toby", title: "Toby Medication Plan", category: "Medication Plan", page: 4, text: "Medication prompts must be calm, recorded immediately, and escalated if Toby refuses prescribed medicines.", priority: "Client source", status: "Awaiting" },
+    { id: "toby-communication", client: "Toby", title: "Toby Communication Plan", category: "Communication Plan", page: 2, text: "Use short sentences, reassurance, and familiar routines before any personal care intervention.", priority: "Client source", status: "Read" },
+    { id: "toby-nutrition", client: "Toby", title: "Toby Nutrition Plan", category: "Nutrition Plan", page: 1, text: "Offer fluids regularly and record intake where prompted by the care plan.", priority: "Client source", status: "Awaiting" },
+    { id: "toby-seizure", client: "Toby", title: "Toby Seizure Plan", category: "Seizure Plan", page: 2, text: "If a seizure lasts over five minutes, follow emergency protocol and contact management.", priority: "Client source", status: "Awaiting" },
+    { id: "toby-supporting", client: "Toby", title: "Toby Supporting Documents", category: "Supporting Documents", page: 7, text: "Recent family guidance asks carers to maintain a quiet environment after any seizure activity.", priority: "Client source", status: "Awaiting" },
+  ],
+  "Michael T": [
+    { id: "michael-t-care", client: "Michael T", title: "Michael T Care Plan", category: "Care Plan", page: 3, text: "Michael T needs diabetes-aware support, clear visit notes, and prompts that respect his independence.", priority: "Client source", status: "Awaiting" },
+    { id: "michael-t-risk", client: "Michael T", title: "Michael T Risk Assessment", category: "Risk Assessment", page: 6, text: "Moving and handling support must follow the two-carer transfer plan and equipment checks.", priority: "Client source", status: "Awaiting" },
+    { id: "michael-t-medication", client: "Michael T", title: "Michael T Medication Plan", category: "Medication Plan", page: 4, text: "Diabetes medication prompts should be recorded with meal timing and any concerns escalated to coordination.", priority: "Client source", status: "Read" },
+    { id: "michael-t-communication", client: "Michael T", title: "Michael T Communication Plan", category: "Communication Plan", page: 2, text: "Michael T prefers direct explanations and time to confirm decisions before care tasks begin.", priority: "Client source", status: "Awaiting" },
+    { id: "michael-t-nutrition", client: "Michael T", title: "Michael T Nutrition Plan", category: "Nutrition Plan", page: 5, text: "Offer balanced meal choices and report reduced intake because it can affect diabetes management.", priority: "Client source", status: "Awaiting" },
+    { id: "michael-t-supporting", client: "Michael T", title: "Michael T Supporting Documents", category: "Supporting Documents", page: 8, text: "Equipment servicing notes confirm the stand aid must be checked before every transfer.", priority: "Client source", status: "Awaiting" },
+  ],
+  "Michael P": [
+    { id: "michael-p-care", client: "Michael P", title: "Michael P Care Plan", category: "Care Plan", page: 3, text: "Michael P benefits from wellbeing checks, medication prompts, and reassurance before leaving the lounge.", priority: "Client source", status: "Awaiting" },
+    { id: "michael-p-risk", client: "Michael P", title: "Michael P Risk Assessment", category: "Risk Assessment", page: 5, text: "Falls risk is highest in the evening; keep walkways clear and ensure footwear is secure.", priority: "Client source", status: "Awaiting" },
+    { id: "michael-p-medication", client: "Michael P", title: "Michael P Medication Plan", category: "Medication Plan", page: 4, text: "Medication prompts should be offered at the agreed time and refusal must be escalated to the office.", priority: "Client source", status: "Read" },
+    { id: "michael-p-communication", client: "Michael P", title: "Michael P Communication Plan", category: "Communication Plan", page: 2, text: "Use a calm tone, repeat choices if needed, and allow extra time for Michael P to respond.", priority: "Client source", status: "Awaiting" },
+    { id: "michael-p-nutrition", client: "Michael P", title: "Michael P Nutrition Plan", category: "Nutrition Plan", page: 1, text: "Encourage light meals and fluids during each visit and record any concerns in the daily notes.", priority: "Client source", status: "Awaiting" },
+    { id: "michael-p-supporting", client: "Michael P", title: "Michael P Supporting Documents", category: "Supporting Documents", page: 7, text: "Family notes highlight recent unsteadiness after longer walks and ask carers to monitor fatigue.", priority: "Client source", status: "Awaiting" },
+  ],
+};
 
-const uploads = [
+function getClientDocs(clientName) {
+  return clientDocuments[clientName] || clientDocuments.Toby;
+}
+
+const allClientDocs = Object.values(clientDocuments).flat();
+
+const initialUploads = [
   { title: "Toby Seizure Plan v4", by: "Elliot James", type: "Seizure Plan", assign: "Client Library - Toby", changes: "Emergency threshold updated; new acknowledgement required", status: "Pending Manager Approval" },
   { title: "Medication Policy 2026", by: "Nina Patel", type: "Policy", assign: "General Library", changes: "Refusal workflow clarified and escalation owners added", status: "Pending Manager Approval" },
 ];
@@ -48,8 +75,17 @@ function App() {
   const [recentOpen, setRecentOpen] = useState(false);
   const [ack, setAck] = useState({});
   const [activeDoc, setActiveDoc] = useState(null);
-  const [approvalState, setApprovalState] = useState({});
+  const [pendingUploads, setPendingUploads] = useState(initialUploads);
+  const [activeKnowledge, setActiveKnowledge] = useState([
+    { title: "Medication Policy", type: "Policy", assign: "General Library", activatedBy: "Sarah Mitchell" },
+    { title: "Toby Care Plan", type: "Care Plan", assign: "Client Library - Toby", activatedBy: "Sarah Mitchell" },
+  ]);
+  const [archivedKnowledge] = useState([
+    { title: "Medication Policy 2025", type: "Policy", assign: "General Library", archived: "Replaced by 2026 version" },
+    { title: "Toby Seizure Plan v3", type: "Seizure Plan", assign: "Client Library - Toby", archived: "Superseded" },
+  ]);
   const [selectedClient, setSelectedClient] = useState(clients[0]);
+  const selectedClientDocs = getClientDocs(selectedClient.name);
 
   const role = currentUser?.role || "Carer";
   const canUpload = role === "Coordinator" || role === "Manager";
@@ -84,15 +120,14 @@ function App() {
       <Sidebar nav={nav} page={page} setPage={setPage} open={sidebarOpen} close={() => setSidebarOpen(false)} role={role} />
       <main className="main">
         {page !== "home" && page !== "general-ai" && page !== "client-ai" && <button className="global-menu" onClick={() => setSidebarOpen(true)}><Icon name="menu" /></button>}
-        {(page === "home" || page === "general-ai") && <Home setPage={setPage} user={currentUser} group={group} setGroup={setGroup} availableGroups={availableGroups} openMenu={() => setSidebarOpen(true)} recentOpen={recentOpen} setRecentOpen={setRecentOpen} activeDoc={activeDoc} setActiveDoc={setActiveDoc} selectedClient={selectedClient} setSelectedClient={setSelectedClient} />}
-        {page === "client-ai" && <AIPage type="client" setPage={setPage} user={currentUser} group={group} setGroup={setGroup} availableGroups={availableGroups} openMenu={() => setSidebarOpen(true)} activeDoc={activeDoc} setActiveDoc={setActiveDoc} recentOpen={recentOpen} setRecentOpen={setRecentOpen} selectedClient={selectedClient} setSelectedClient={setSelectedClient} />}
+        {(page === "home" || page === "general-ai" || page === "client-ai") && <Home setPage={setPage} user={currentUser} group={group} setGroup={setGroup} availableGroups={availableGroups} openMenu={() => setSidebarOpen(true)} recentOpen={recentOpen} setRecentOpen={setRecentOpen} activeDoc={activeDoc} setActiveDoc={setActiveDoc} selectedClient={selectedClient} setSelectedClient={setSelectedClient} ack={ack} setAck={setAck} />}
         {page === "general-library" && <Library type="general" docs={generalDocs} ack={ack} setAck={setAck} activeDoc={activeDoc} setActiveDoc={setActiveDoc} />}
-        {page === "client-library" && <Library type="client" docs={clientDocs} ack={ack} setAck={setAck} activeDoc={activeDoc} setActiveDoc={setActiveDoc} />}
+        {page === "client-library" && <Library type="client" docs={selectedClientDocs} ack={ack} setAck={setAck} activeDoc={activeDoc} setActiveDoc={setActiveDoc} selectedClient={selectedClient} setSelectedClient={setSelectedClient} />}
         {page === "acknowledgements" && <Acknowledgements ack={ack} setAck={setAck} setActiveDoc={setActiveDoc} activeDoc={activeDoc} />}
         {page === "notifications" && <NotificationsPage />}
-        {page === "profile" && <Profile user={currentUser} group={group} setGroup={setGroup} availableGroups={availableGroups} onLogout={handleLogout} />}
-        {page === "upload" && <Upload />}
-        {page === "manager" && canManage && <Manager approvalState={approvalState} setApprovalState={setApprovalState} users={users} setUsers={setUsers} currentUser={currentUser} setCurrentUser={setCurrentUser} setPage={setPage} />}
+        {page === "profile" && <Profile user={currentUser} group={group} setGroup={setGroup} availableGroups={availableGroups} onLogout={handleLogout} ack={ack} />}
+        {page === "upload" && <Upload currentUser={currentUser} setPendingUploads={setPendingUploads} />}
+        {page === "manager" && canManage && <Manager pendingUploads={pendingUploads} setPendingUploads={setPendingUploads} activeKnowledge={activeKnowledge} setActiveKnowledge={setActiveKnowledge} archivedKnowledge={archivedKnowledge} users={users} setUsers={setUsers} currentUser={currentUser} setCurrentUser={setCurrentUser} setPage={setPage} />}
       </main>
     </div>
   );
@@ -221,7 +256,7 @@ function Sidebar({ nav, page, setPage, open, close, role }) {
   );
 }
 
-function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recentOpen, setRecentOpen, activeDoc, setActiveDoc, selectedClient, setSelectedClient }) {
+function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recentOpen, setRecentOpen, activeDoc, setActiveDoc, selectedClient, setSelectedClient, ack, setAck }) {
   const [query, setQuery] = useState("");
   const [messages, setMessages] = useState([]);
   const [listening, setListening] = useState(false);
@@ -234,6 +269,8 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
   const voiceTimer = useRef(null);
   const firstName = user.name.split(" ")[0];
   const generalPrompts = ["Medication refusal procedure", "PPE requirements", "Safeguarding concern", "Fire evacuation guidance", "Moving and handling guidance", "HR policy question"];
+  const clientPrompts = [`What should I check first for ${selectedClient.name}?`, `${selectedClient.name} medication guidance`, `${selectedClient.name} risk assessment`, `${selectedClient.name} care plan summary`];
+  const selectedClientDocs = getClientDocs(selectedClient.name);
 
   useEffect(() => () => clearTimeout(voiceTimer.current), []);
 
@@ -243,7 +280,7 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
     setMessages((current) => [
       ...current,
       { from: "user", text: cleanPrompt },
-      { from: "bossy", text: mode.type === "client" ? `For ${mode.client.name}, prioritise the client care plan first, then use company guidance as supporting information.` : "Follow the approved company guidance: check immediate safety, record the facts clearly, escalate to management when required, and document the outcome in the care record." },
+      { from: "bossy", text: mode.type === "client" ? `For ${mode.client.name}, I have checked ${mode.client.name}'s approved client documents first. Use the care plan, risk assessment, medication guidance, and supporting documents before general company policy.` : "Follow the approved company guidance: check immediate safety, record the facts clearly, escalate to management when required, and document the outcome in the care record." },
     ]);
     setAnswerContext(mode);
     setQuery("");
@@ -271,6 +308,7 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
   function chooseGeneralMode() {
     setMode({ type: "general", client: null });
     setModeOpen(false);
+    setPage("home");
   }
 
   function chooseClientMode(nextClient) {
@@ -278,7 +316,7 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
     setMode({ type: "client", client: nextClient });
     setRecentClients((current) => [nextClient, ...current.filter((item) => item.name !== nextClient.name)].slice(0, 2));
     setModeOpen(false);
-    setPage("client-ai");
+    setPage("home");
   }
 
   function searchClientMode() {
@@ -286,7 +324,8 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
     setClientSearchOpen(true);
   }
 
-  const answerDocs = answerContext?.type === "client" ? [clientDocs[0], clientDocs[2], clientDocs[1], clientDocs[3], generalDocs[0]] : [generalDocs[0], generalDocs[2], generalDocs[1]];
+  const clientAnswerDocs = [...selectedClientDocs.slice(0, 4), generalDocs[0]];
+  const answerDocs = answerContext?.type === "client" ? clientAnswerDocs : [generalDocs[0], generalDocs[2], generalDocs[1]];
 
   function resetChat() {
     clearTimeout(voiceTimer.current);
@@ -298,7 +337,7 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
   }
 
   return (
-    <div className={`ai-layout bossy-page home-general ${activeDoc ? "document-open" : ""}`}>
+    <div className={`ai-layout bossy-page home-general ${activeDoc ? "document-open" : ""} ${mode.type === "client" ? "green-theme" : "purple-theme"}`}>
       <section className="home-page">
         <header className="home-topbar">
           <div className="home-brand"><img src="/care-companion-logo.png" alt="Care Companion" /></div>
@@ -312,16 +351,16 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
         {messages.length > 0 && <div className="new-chat-row"><button className="ghost new-chat-button" onClick={resetChat}>Back</button><button className="ghost new-chat-button" onClick={resetChat}><Icon name="spark" />New chat</button></div>}
         {messages.length === 0 ? (
           <section className="bossy-start">
-            <h1>Hi {firstName}, I'm Bossy.</h1>
-            <p>Choose one of the actions below or ask me any question based on your approved care documents.</p>
+            <h1>{mode.type === "client" ? `Ask Bossy About ${mode.client.name}` : `Hi ${firstName}, I'm Bossy.`}</h1>
+            <p>{mode.type === "client" ? `Client-specific care guidance prioritised from ${mode.client.name}'s approved documents.` : "Choose one of the actions below or ask me any question based on your approved care documents."}</p>
             <div className="chatgpt-composer">
-              <input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Ask Bossy" placeholder="Ask Bossy..." onKeyDown={(e) => e.key === "Enter" && ask(query)} />
+              <input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Ask Bossy" placeholder={mode.type === "client" ? `Ask about ${mode.client.name}...` : "Ask Bossy..."} onKeyDown={(e) => e.key === "Enter" && ask(query)} />
               <div className="mode-control">
                 <button className={`mode-pill ${mode.type === "client" ? "client-mode" : ""}`} onClick={() => setModeOpen(!modeOpen)}>{modeLabel}</button>
                 {modeOpen && <ModeMenu clients={recentClients} onSelect={chooseClientMode} onConfigure={searchClientMode} onGeneral={chooseGeneralMode} />}
               </div>
               <button className={`composer-mic ${listening ? "listening" : ""}`} onClick={toggleVoice} aria-label="Use voice input"><Icon name="mic" /></button>
-              <button className="composer-action" onClick={() => ask(query || generalPrompts[0])}><Icon name="send" /></button>
+              <button className="composer-action" onClick={() => ask(query || (mode.type === "client" ? clientPrompts[0] : generalPrompts[0]))}><Icon name="send" /></button>
             </div>
             {listening && <p className="voice-state">listening...</p>}
             <div className="initial-suggestions">
@@ -329,15 +368,15 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
                 <Icon name="spark" />
                 <span>Ask Bossy General Query</span>
               </button>
-              <button className="suggestion green-suggestion" onClick={() => setPage("client-ai")}>
+              <button className="suggestion green-suggestion" onClick={() => chooseClientMode(selectedClient)}>
                 <Icon name="user" />
                 <span>Ask Bossy Client Query</span>
               </button>
             </div>
             <div className="initial-suggestions general-prompts">
-              {visibleGeneralPrompts.map((prompt) => <button key={prompt} className="suggestion purple-suggestion" onClick={() => ask(prompt)}><Icon name="spark" /><span>{prompt}</span></button>)}
+              {(mode.type === "client" ? clientPrompts.slice(0, 2) : visibleGeneralPrompts).map((prompt) => <button key={prompt} className={`suggestion ${mode.type === "client" ? "green-suggestion" : "purple-suggestion"}`} onClick={() => ask(prompt)}><Icon name={mode.type === "client" ? "user" : "spark"} /><span>{prompt}</span></button>)}
             </div>
-            <p className="home-guidance">Approved document-based guidance only. Always verify with management and use professional judgement.</p>
+            <p className="home-guidance">{mode.type === "client" ? "Client-specific guidance is prioritised over general company guidance." : "Approved document-based guidance only. Always verify with management and use professional judgement."}</p>
           </section>
         ) : (
           <section className="home-chat">
@@ -347,7 +386,7 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
               {answerContext?.type === "client" && <p className="priority-notice">Client-specific guidance is prioritised over general company guidance.</p>}
             </div>
             <div className="chatgpt-composer chat-bottom-composer">
-              <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Ask Bossy follow up" placeholder="Ask Bossy..." onKeyDown={(e) => e.key === "Enter" && ask(query)} />
+              <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Ask Bossy follow up" placeholder={mode.type === "client" ? `Ask about ${mode.client.name}...` : "Ask Bossy..."} onKeyDown={(e) => e.key === "Enter" && ask(query)} />
               <div className="mode-control">
                 <button className={`mode-pill ${mode.type === "client" ? "client-mode" : ""}`} onClick={() => setModeOpen(!modeOpen)}>{modeLabel}</button>
                 {modeOpen && <ModeMenu clients={recentClients} onSelect={chooseClientMode} onConfigure={searchClientMode} onGeneral={chooseGeneralMode} />}
@@ -361,7 +400,7 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
         <RecentChats open={recentOpen} setOpen={setRecentOpen} />
         {clientSearchOpen && <ClientSearchModal onClose={() => setClientSearchOpen(false)} onGeneral={chooseGeneralMode} onSelect={(clientFromSearch) => { chooseClientMode(clientFromSearch); setClientSearchOpen(false); }} />}
       </section>
-      <DocumentPanel doc={activeDoc} close={() => setActiveDoc(null)} />
+      <DocumentPanel doc={activeDoc} close={() => setActiveDoc(null)} ack={ack} setAck={setAck} />
     </div>
   );
 }
@@ -411,7 +450,7 @@ function AIPage({ type, setPage, user, group, setGroup, availableGroups, openMen
   const [listening, setListening] = useState(false);
   const voiceTimer = useRef(null);
   const client = selectedClient || clients[0];
-  const docs = isClient ? [clientDocs[0], clientDocs[2], clientDocs[1], clientDocs[3], generalDocs[0]] : [generalDocs[0], generalDocs[1]];
+  const docs = isClient ? [...getClientDocs(client.name).slice(0, 4), generalDocs[0]] : [generalDocs[0], generalDocs[1]];
   const prompts = isClient ? [`What should I check first for ${client.name}?`, `${client.name} medication guidance`, `${client.name} risk assessment`, `${client.name} care plan summary`] : ["Medication refusal procedure", "Fire evacuation guidance", "Safeguarding concern", "PPE requirements"];
   const visibleClientPrompts = prompts.slice(0, 2);
 
@@ -584,12 +623,14 @@ function SourceCards({ docs, setActiveDoc, clientFirst }) {
   return <div className="sources">{docs.map((doc, index) => <button key={doc.id} className={`source-card ${doc.priority ? "client-source" : ""}`} onClick={() => setActiveDoc(doc)}><strong>{doc.title}</strong><span>{doc.priority || "General policy"} · Page {doc.page}</span>{clientFirst && index === 0 && <em>Highest priority</em>}</button>)}</div>;
 }
 
-function DocumentPanel({ doc, close }) {
+function DocumentPanel({ doc, close, ack = {}, setAck }) {
   if (!doc) return <aside className="doc-panel hidden"><div className="empty-doc">Click a source to open the document panel.</div></aside>;
+  const read = ack[doc.id] || doc.status === "Read";
   return (
     <aside className="doc-panel">
       <div className="doc-top"><div><strong>{doc.title}</strong><span>PDF mock · jumped to page {doc.page}</span></div><button className="icon-button" onClick={close}>x</button></div>
       <div className="doc-tools"><input placeholder="Search within document" defaultValue={doc.text.split(" ")[0]} /><button className="ghost">Find</button></div>
+      {setAck && <button className={read ? "read wide" : "primary wide"} onClick={() => setAck((a) => ({ ...a, [doc.id]: true }))}>{read ? "Read ✓" : "Read/Acknowledge"}</button>}
       <div className="pdf-page">
         <div className="pdf-bar">react-pdf style viewer · Page {doc.page}</div>
         <p>Section {doc.page}.2</p>
@@ -601,19 +642,20 @@ function DocumentPanel({ doc, close }) {
   );
 }
 
-function Library({ type, docs, ack, setAck, activeDoc, setActiveDoc }) {
+function Library({ type, docs, ack, setAck, activeDoc, setActiveDoc, selectedClient, setSelectedClient }) {
   const [query, setQuery] = useState("");
   const cats = type === "general" ? ["Policies", "Medication", "Safeguarding", "Health & Safety", "Moving & Handling", "HR", "Complex Care"] : ["Care Plan", "Risk Assessment", "Medication Plan", "Communication Plan", "Nutrition Plan", "Seizure Plan", "Supporting Documents"];
   const filtered = docs.filter((d) => d.title.toLowerCase().includes(query.toLowerCase()) || d.category.toLowerCase().includes(query.toLowerCase()));
   return (
     <div className="ai-layout">
       <section className="chat-pane">
-        <div className="page-head"><span className="eyebrow">{type === "client" ? "Client-specific documents" : "Company-wide documents"}</span><h1>{type === "client" ? "Client Library" : "General Library"}</h1></div>
+        <div className="page-head"><span className="eyebrow">{type === "client" ? "Client-specific documents" : "Company-wide documents"}</span><h1>{type === "client" ? `${selectedClient?.name || "Client"} Library` : "General Library"}</h1></div>
+        {type === "client" && <div className="category-row">{clients.slice(0, 3).map((client) => <button key={client.name} className={selectedClient?.name === client.name ? "selected" : ""} onClick={() => setSelectedClient(client)}>{client.name}</button>)}</div>}
         <div className="search"><Icon name="search" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={type === "client" ? "Search within client documents" : "Search company documents"} /></div>
         <div className="category-row">{cats.map((c) => <button key={c}>{c}</button>)}</div>
         <div className="doc-list">{filtered.map((doc) => <DocumentRow key={doc.id} doc={doc} ack={ack} setAck={setAck} setActiveDoc={setActiveDoc} />)}</div>
       </section>
-      <DocumentPanel doc={activeDoc} close={() => setActiveDoc(null)} />
+      <DocumentPanel doc={activeDoc} close={() => setActiveDoc(null)} ack={ack} setAck={setAck} />
     </div>
   );
 }
@@ -628,7 +670,8 @@ function DocumentRow({ doc, ack, setAck, setActiveDoc }) {
   );
 }
 
-function Profile({ user, group, setGroup, availableGroups, onLogout }) {
+function Profile({ user, group, setGroup, availableGroups, onLogout, ack }) {
+  const awaiting = [...generalDocs, ...allClientDocs].filter((doc) => !(ack[doc.id] || doc.status === "Read"));
   return (
     <div className="page narrow">
       <section className="profile-card">
@@ -638,14 +681,14 @@ function Profile({ user, group, setGroup, availableGroups, onLogout }) {
         <div className="readonly-field"><span>Role assigned by manager invite</span><strong>{user.role}</strong></div>
         <label>Current Group<select value={group} onChange={(e) => setGroup(e.target.value)}>{availableGroups.map((g) => <option key={g}>{g}</option>)}</select></label>
       </section>
-      <InfoColumns />
+      <InfoColumns awaiting={awaiting} />
       <button className="danger wide" onClick={onLogout}>Logout</button>
     </div>
   );
 }
 
 function Acknowledgements({ ack, setAck, setActiveDoc, activeDoc }) {
-  const awaiting = [...generalDocs, ...clientDocs].filter((doc) => !(ack[doc.id] || doc.status === "Read"));
+  const awaiting = [...generalDocs, ...allClientDocs].filter((doc) => !(ack[doc.id] || doc.status === "Read"));
   return (
     <div className="ai-layout">
       <section className="chat-pane">
@@ -653,38 +696,73 @@ function Acknowledgements({ ack, setAck, setActiveDoc, activeDoc }) {
         <p className="intro">Documents awaiting acknowledgement from management and client care updates.</p>
         <div className="doc-list">{awaiting.map((doc) => <DocumentRow key={doc.id} doc={doc} ack={ack} setAck={setAck} setActiveDoc={setActiveDoc} />)}</div>
       </section>
-      <DocumentPanel doc={activeDoc} close={() => setActiveDoc(null)} />
+      <DocumentPanel doc={activeDoc} close={() => setActiveDoc(null)} ack={ack} setAck={setAck} />
     </div>
   );
 }
 
-function InfoColumns() {
-  return <section className="card-grid"><div className="soft-card"><h2>Messages from management</h2><p>Please review the medication update before Friday.</p></div><div className="soft-card"><h2>Documents awaiting acknowledgement</h2><p>Toby Seizure Plan, Medication Policy 2026</p></div><div className="soft-card"><h2>Recent activity</h2><p>Asked Bossy about seizure escalation and opened source page 2.</p></div></section>;
+function InfoColumns({ awaiting }) {
+  const awaitingTitles = awaiting.slice(0, 3).map((doc) => doc.title).join(", ") || "All required documents are read.";
+  return <section className="card-grid"><div className="soft-card"><h2>Messages from management</h2><p>Please review the medication update before Friday.</p></div><div className="soft-card"><h2>Documents awaiting acknowledgement</h2><p>{awaitingTitles}</p></div><div className="soft-card"><h2>Recent activity</h2><p>Asked Bossy about seizure escalation and opened source page 2.</p></div></section>;
 }
 
-function Upload() {
+function Upload({ currentUser, setPendingUploads }) {
+  const [form, setForm] = useState({ type: "Care Plan", file: "", assignTo: "General Library", client: "Toby", notes: "" });
+  const [submitted, setSubmitted] = useState(null);
+
+  function submitUpload() {
+    const item = {
+      title: form.file || `${form.client} ${form.type} draft`,
+      by: currentUser.name,
+      type: form.type,
+      assign: form.assignTo === "Client Library" ? `Client Library - ${form.client}` : "General Library",
+      client: form.assignTo === "Client Library" ? form.client : "",
+      changes: form.notes || "New coordinator upload awaiting manager review.",
+      status: "Pending Manager Approval",
+    };
+    setPendingUploads((current) => [item, ...current]);
+    setSubmitted(item);
+  }
+
   return (
     <div className="page narrow">
       <div className="page-head"><span className="eyebrow">Coordinator workflow</span><h1>Upload document for approval</h1></div>
       <section className="form-card">
-        {["Document type", "Upload file", "Select client", "Notes"].map((f) => <label key={f}>{f}<input placeholder={f === "Upload file" ? "Choose file..." : ""} /></label>)}
-        <label>Assign to<select><option>General Library</option><option>Client Library</option></select></label>
-        <button className="primary wide">Submit for approval</button>
-        <p className="status-pill">Pending Manager Approval</p>
+        <label>Document type<select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}><option>Care Plan</option><option>Risk Assessment</option><option>Medication Plan</option><option>Communication Plan</option><option>Nutrition Plan</option><option>Seizure Plan</option><option>Policy</option><option>Supporting Documents</option></select></label>
+        <label>Upload file<input value={form.file} onChange={(e) => setForm({ ...form, file: e.target.value })} placeholder="Choose file..." /></label>
+        <label>Assign to<select value={form.assignTo} onChange={(e) => setForm({ ...form, assignTo: e.target.value })}><option>General Library</option><option>Client Library</option></select></label>
+        {form.assignTo === "Client Library" && <label>Select client<select value={form.client} onChange={(e) => setForm({ ...form, client: e.target.value })}>{clients.slice(0, 3).map((client) => <option key={client.name}>{client.name}</option>)}</select></label>}
+        <label>Notes<input value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} placeholder="Detected changes or review notes" /></label>
+        <button className="primary wide" onClick={submitUpload}>Submit for approval</button>
+        {submitted && <p className="status-pill">Pending Manager Approval: {submitted.title}</p>}
       </section>
     </div>
   );
 }
 
-function Manager({ approvalState, setApprovalState, users, setUsers, currentUser, setCurrentUser, setPage }) {
+function Manager({ pendingUploads, setPendingUploads, activeKnowledge, setActiveKnowledge, archivedKnowledge, users, setUsers, currentUser, setCurrentUser, setPage }) {
+  function pushToKnowledge(item) {
+    setPendingUploads((current) => current.filter((upload) => upload.title !== item.title));
+    setActiveKnowledge((current) => [{ ...item, status: "Active", activatedBy: currentUser.name }, ...current]);
+  }
+
+  function rejectUpload(item) {
+    setPendingUploads((current) => current.filter((upload) => upload.title !== item.title));
+  }
+
   return (
     <div className="page">
       <div className="page-head"><span className="eyebrow">Manager-only interface</span><h1>Manager Dashboard</h1></div>
       <section className="metric-grid">{["Upload document", "Pending approvals", "AI Knowledge Base", "User management", "Audit logs"].map((m) => <button key={m} className="metric">{m}</button>)}</section>
       <UserManagement users={users} setUsers={setUsers} currentUser={currentUser} setCurrentUser={setCurrentUser} setPage={setPage} />
       <section className="workflow"><h2>Approval workflow</h2><p>Coordinator uploads document &gt; Pending Manager Approval &gt; Manager reviews document &gt; Push to AI Knowledge Base &gt; Active Knowledge &gt; Bossy can use it in responses</p></section>
-      <div className="card-grid two">{uploads.map((u, i) => <article className="approval-card" key={u.title}><h2>{u.title}</h2><p>Uploaded by {u.by}</p><p>{u.type} · {u.assign}</p><strong>Detected changes</strong><p>{u.changes}</p><div className="actions"><button className="ghost">Preview</button><button className="danger">Reject</button><button className="primary" onClick={() => setApprovalState((s) => ({ ...s, [i]: true }))}>Push to AI Knowledge Base</button></div>{approvalState[i] && <p className="active-status">Active - Bossy can now use this document</p>}</article>)}</div>
-      <section className="knowledge-lanes">{["Pending documents", "Active AI Knowledge", "Archived versions"].map((l) => <div key={l}><h2>{l}</h2><p>{l === "Active AI Knowledge" ? "Medication Policy, Toby Care Plan" : "Versioned document controls"}</p></div>)}</section>
+      <div className="card-grid two">{pendingUploads.map((u) => <article className="approval-card" key={u.title}><h2>{u.title}</h2><p>Uploaded by {u.by}</p><p>{u.type} · {u.assign}</p>{u.client && <p>Client: {u.client}</p>}<strong>Detected changes</strong><p>{u.changes}</p><div className="actions"><button className="ghost">Preview</button><button className="danger" onClick={() => rejectUpload(u)}>Reject</button><button className="primary" onClick={() => pushToKnowledge(u)}>Push to AI Knowledge Base</button></div></article>)}</div>
+      <section className="knowledge-lanes">
+        <div><h2>Pending documents</h2><p>{pendingUploads.length ? pendingUploads.map((item) => item.title).join(", ") : "No pending approvals."}</p></div>
+        <div><h2>Active AI Knowledge</h2>{activeKnowledge.map((item) => <p key={`${item.title}-${item.activatedBy}`}>{item.title} <span className="active-status">Active — Bossy can now use this document</span></p>)}</div>
+        <div><h2>Archived versions</h2>{archivedKnowledge.map((item) => <p key={item.title}>{item.title} · {item.archived}</p>)}</div>
+      </section>
+      <section className="workflow"><h2>Audit logs</h2><p>Latest mock event: {activeKnowledge[0]?.title || "No active knowledge"} reviewed by {activeKnowledge[0]?.activatedBy || currentUser.name}.</p></section>
     </div>
   );
 }
