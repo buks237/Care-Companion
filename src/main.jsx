@@ -57,6 +57,81 @@ const initialUploads = [
   { title: "Medication Policy 2026", by: "Nina Patel", type: "Policy", assign: "General Library", changes: "Refusal workflow clarified and escalation owners added", status: "Pending Manager Approval" },
 ];
 
+function scoreDocForPrompt(doc, prompt) {
+  const text = `${doc.title} ${doc.category} ${doc.text}`.toLowerCase();
+  const words = prompt.toLowerCase().split(/[^a-z0-9]+/).filter((word) => word.length > 2);
+  const keywordScore = words.reduce((score, word) => score + (text.includes(word) ? 1 : 0), 0);
+  const topicBoosts = [
+    [["medication", "medicine", "refusal", "refused", "tablet", "dose"], ["medication", "medicines", "refused"]],
+    [["safeguarding", "abuse", "concern", "report"], ["safeguarding", "concerns", "report"]],
+    [["ppe", "infection", "gloves", "mask"], ["ppe", "infection"]],
+    [["fire", "evacuation", "emergency"], ["fire", "evacuation", "emergency"]],
+    [["moving", "handling", "transfer", "equipment", "falls", "fall"], ["moving", "handling", "falls", "transfer"]],
+    [["seizure", "seizures"], ["seizure"]],
+    [["nutrition", "food", "meal", "fluid", "drink"], ["nutrition", "meal", "fluids", "intake"]],
+    [["communication", "communicate", "explain"], ["communication", "tone", "sentences"]],
+    [["hr", "late", "missed", "lone"], ["hr", "late", "missed", "lone"]],
+  ].reduce((score, [promptWords, docWords]) => {
+    const promptMatches = promptWords.some((word) => prompt.toLowerCase().includes(word));
+    const docMatches = docWords.some((word) => text.includes(word));
+    return score + (promptMatches && docMatches ? 4 : 0);
+  }, 0);
+  return keywordScore + topicBoosts;
+}
+
+function pickDocsForPrompt(mode, prompt) {
+  if (mode.type === "client") {
+    const clientDocs = getClientDocs(mode.client.name)
+      .map((doc) => ({ doc, score: scoreDocForPrompt(doc, prompt) + 2 }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 3)
+      .map(({ doc }) => doc);
+    const supportDocs = generalDocs
+      .map((doc) => ({ doc, score: scoreDocForPrompt(doc, prompt) }))
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 2)
+      .map(({ doc }) => doc);
+    return [...clientDocs, ...supportDocs];
+  }
+  return generalDocs
+    .map((doc) => ({ doc, score: scoreDocForPrompt(doc, prompt) }))
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 3)
+    .map(({ doc }) => doc);
+}
+
+function bossyAnswerFor(mode, prompt) {
+  const docs = pickDocsForPrompt(mode, prompt);
+  const primary = docs[0];
+  const secondary = docs[1];
+  if (mode.type === "client") {
+    return {
+      text: `For ${mode.client.name}, I would start with ${primary.title}. ${primary.text} I would then cross-check ${secondary?.title || "the next client document"} before using any general company policy as supporting guidance.`,
+      docs,
+      clientFirst: true,
+    };
+  }
+  return {
+    text: `Based on ${primary.title}, ${primary.text} If the situation changes or there is immediate risk, record the facts clearly and escalate to management using the related company guidance.`,
+    docs,
+    clientFirst: false,
+  };
+}
+
+function bossyReplyFor(mode, prompt) {
+  return bossyAnswerFor(mode, prompt).text;
+}
+
+const initialRecentChats = [
+  { id: "recent-medication", title: "Medication refusal process", mode: "general", prompt: "What should I do if medication is refused?" },
+  { id: "recent-toby-seizure", title: "Toby seizure protocol", mode: "client", clientName: "Toby", prompt: "What should I do after Toby has a seizure?" },
+  { id: "recent-michael-medication", title: "Michael T medication guidance", mode: "client", clientName: "Michael T", prompt: "What medication guidance applies to Michael T?" },
+  { id: "recent-safeguarding", title: "Safeguarding concern wording", mode: "general", prompt: "How do I report a safeguarding concern?" },
+  { id: "recent-ppe", title: "PPE for a visit", mode: "general", prompt: "What PPE do I need for a visit?" },
+  { id: "recent-michael-p-falls", title: "Michael P falls risk", mode: "client", clientName: "Michael P", prompt: "What should I check first for Michael P?" },
+  { id: "recent-moving", title: "Moving and handling guidance", mode: "general", prompt: "What is the moving and handling guidance?" },
+];
+
 const initialUsers = [
   { id: 1, email: "carer@phoenixallcare.co.uk", name: "Amelia Carter", role: "Carer", groups: ["Phoenix All Care"], status: "Active" },
   { id: 2, email: "coordinator@phoenixallcare.co.uk", name: "Elliot James", role: "Coordinator", groups: ["Phoenix All Care"], status: "Active" },
@@ -85,7 +160,6 @@ function App() {
     { title: "Toby Seizure Plan v3", type: "Seizure Plan", assign: "Client Library - Toby", archived: "Superseded" },
   ]);
   const [selectedClient, setSelectedClient] = useState(clients[0]);
-  const selectedClientDocs = getClientDocs(selectedClient.name);
 
   const role = currentUser?.role || "Carer";
   const canUpload = role === "Coordinator" || role === "Manager";
@@ -146,7 +220,7 @@ function Icon({ name }) {
       </span>
     );
   }
-  const icons = { home: "⌂", spark: "✦", user: "○", book: "▤", folder: "▥", check: "✓", profile: "◌", upload: "↑", shield: "◇", bell: "!", menu: "☰", send: "→", search: "⌕" };
+  const icons = { home: "⌂", spark: "✦", user: "○", book: "▤", folder: "▥", check: "✓", profile: "◌", upload: "↑", shield: "◇", bell: "!", menu: "☰", send: "→", search: "⌕", back: "←", plus: "+" };
   return <span className="icon" aria-hidden="true">{icons[name] || "•"}</span>;
 }
 
@@ -156,6 +230,12 @@ function Login({ users, onLogin }) {
   const [error, setError] = useState("");
   const [sentCode, setSentCode] = useState("");
   const [enteredCode, setEnteredCode] = useState("");
+  const [animating, setAnimating] = useState(false);
+
+  function playLoginAnimation(user) {
+    setAnimating(true);
+    window.setTimeout(() => onLogin(user), 5000);
+  }
 
   function submit() {
     const match = users.find((user) => user.email.toLowerCase() === email.trim().toLowerCase());
@@ -164,7 +244,7 @@ function Login({ users, onLogin }) {
       return;
     }
     setError("");
-    onLogin(match);
+    playLoginAnimation(match);
   }
 
   function sendCode() {
@@ -194,7 +274,7 @@ function Login({ users, onLogin }) {
       return;
     }
     setError("");
-    onLogin(match);
+    playLoginAnimation(match);
   }
 
   if (mode === "code") {
@@ -204,7 +284,7 @@ function Login({ users, onLogin }) {
           <img className="login-logo" src="/care-companion-logo.png" alt="Care Companion" />
           <h1>One-time code</h1>
           <label>Email<input value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-          <button className="primary wide" onClick={sendCode}>Send code</button>
+          <button className="primary wide" onClick={sendCode} disabled={animating}>Send code</button>
           {sentCode && (
             <section className="mock-email">
               <span>Email sent</span>
@@ -213,9 +293,10 @@ function Login({ users, onLogin }) {
           )}
           {sentCode && <label>One-time code<input value={enteredCode} onChange={(e) => setEnteredCode(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === "Enter" && submitCode()} placeholder="Enter code from email" /></label>}
           {error && <p className="form-error">{error}</p>}
-          {sentCode && <button className="primary wide" onClick={submitCode}>Continue</button>}
+          {sentCode && <button className="primary wide" onClick={submitCode} disabled={animating}>Continue</button>}
           <button className="link" onClick={() => { setMode("password"); setError(""); }}>Back to password login</button>
         </section>
+        {animating && <LoginAnimation />}
       </div>
     );
   }
@@ -224,11 +305,10 @@ function Login({ users, onLogin }) {
     <div className="login-page">
       <section className="login-panel">
         <img className="login-logo" src="/care-companion-logo.png" alt="Care Companion" />
-        <h1>Log in</h1>
         <label>Email<input value={email} onChange={(e) => setEmail(e.target.value)} onKeyDown={(e) => e.key === "Enter" && submit()} /></label>
         <label>Password<input type="password" defaultValue="password" /></label>
         {error && <p className="form-error">{error}</p>}
-        <button className="primary wide" onClick={submit}>Login</button>
+        <button className="primary wide" onClick={submit} disabled={animating}>Login</button>
         <button className="link">Forgot password</button>
         <button className="code-card" onClick={() => { setMode("code"); setError(""); }}>
           <div>
@@ -236,6 +316,25 @@ function Login({ users, onLogin }) {
           </div>
         </button>
       </section>
+      {animating && <LoginAnimation />}
+    </div>
+  );
+}
+
+function LoginAnimation() {
+  return (
+    <div className="login-animation" aria-hidden="true">
+      <div className="saxophone-stage">
+        <img className="saxophone-layer" src="/care-companion-logo.png" alt="" />
+        <span className="music-wave wave-one" />
+        <span className="music-wave wave-two" />
+        <span className="music-wave wave-three" />
+        <span className="care-note heart">♥</span>
+        <span className="care-note pulse">⌁</span>
+        <span className="care-note cross">+</span>
+        <span className="care-note leaf">◒</span>
+        <span className="care-note dot">•</span>
+      </div>
     </div>
   );
 }
@@ -264,12 +363,13 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
   const [modeOpen, setModeOpen] = useState(false);
   const [clientSearchOpen, setClientSearchOpen] = useState(false);
   const [recentClients, setRecentClients] = useState(clients.slice(0, 2));
+  const [recentChats, setRecentChats] = useState(initialRecentChats);
   const [answerContext, setAnswerContext] = useState(null);
   const inputRef = useRef(null);
   const voiceTimer = useRef(null);
   const firstName = user.name.split(" ")[0];
-  const generalPrompts = ["Medication refusal procedure", "PPE requirements", "Safeguarding concern", "Fire evacuation guidance", "Moving and handling guidance", "HR policy question"];
-  const clientPrompts = [`What should I check first for ${selectedClient.name}?`, `${selectedClient.name} medication guidance`, `${selectedClient.name} risk assessment`, `${selectedClient.name} care plan summary`];
+  const mostAskedGeneralPrompts = ["What should I do if medication is refused?", "How do I report a safeguarding concern?", "What PPE do I need for a visit?", "How do I record a missed or late visit?", "What is the moving and handling guidance?"];
+  const mostAskedClientPrompts = [`What should I check first for ${selectedClient.name}?`, `What medication guidance applies to ${selectedClient.name}?`, `What are ${selectedClient.name}'s key risks?`, `Summarise ${selectedClient.name}'s care plan.`];
   const selectedClientDocs = getClientDocs(selectedClient.name);
 
   useEffect(() => () => clearTimeout(voiceTimer.current), []);
@@ -277,32 +377,43 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
   function ask(prompt) {
     const cleanPrompt = prompt.trim();
     if (!cleanPrompt) return;
+    const chatMode = mode;
+    const answer = bossyAnswerFor(chatMode, cleanPrompt);
     setMessages((current) => [
       ...current,
       { from: "user", text: cleanPrompt },
-      { from: "bossy", text: mode.type === "client" ? `For ${mode.client.name}, I have checked ${mode.client.name}'s approved client documents first. Use the care plan, risk assessment, medication guidance, and supporting documents before general company policy.` : "Follow the approved company guidance: check immediate safety, record the facts clearly, escalate to management when required, and document the outcome in the care record." },
+      { from: "bossy", text: answer.text, docs: answer.docs, clientFirst: answer.clientFirst },
     ]);
-    setAnswerContext(mode);
+    setAnswerContext(chatMode);
+    setRecentChats((current) => [
+      {
+        id: `recent-${Date.now()}`,
+        title: cleanPrompt.length > 44 ? `${cleanPrompt.slice(0, 44)}...` : cleanPrompt,
+        mode: chatMode.type,
+        clientName: chatMode.client?.name,
+        prompt: cleanPrompt,
+      },
+      ...current,
+    ]);
     setQuery("");
     setRecentOpen(false);
   }
 
   function toggleVoice() {
-    if (!listening) {
-      setListening(true);
-      setQuery("");
-    }
-  }
-
-  function stopVoice() {
     if (listening) {
       clearTimeout(voiceTimer.current);
       setListening(false);
+      inputRef.current?.focus();
+      return;
+    }
+    setListening(true);
+    setQuery("");
+    voiceTimer.current = setTimeout(() => {
       setQuery(mode.type === "client" ? `Please explain ${mode.client.name}'s medication guidance.` : "Please explain the medication refusal procedure.");
       inputRef.current?.focus();
-    }
+    }, 700);
   }
-  const visibleGeneralPrompts = generalPrompts.slice(0, 2);
+  const visibleSuggestions = mode.type === "client" ? [mostAskedClientPrompts[0], mostAskedGeneralPrompts[0]] : mostAskedGeneralPrompts.slice(0, 2);
   const modeLabel = mode.type === "client" ? mode.client.name : "General";
 
   function chooseGeneralMode() {
@@ -324,9 +435,6 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
     setClientSearchOpen(true);
   }
 
-  const clientAnswerDocs = [...selectedClientDocs.slice(0, 4), generalDocs[0]];
-  const answerDocs = answerContext?.type === "client" ? clientAnswerDocs : [generalDocs[0], generalDocs[2], generalDocs[1]];
-
   function resetChat() {
     clearTimeout(voiceTimer.current);
     setListening(false);
@@ -336,23 +444,52 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
     setAnswerContext(null);
   }
 
+  function openRecentChat(chat) {
+    const nextMode = chat.mode === "client"
+      ? { type: "client", client: clients.find((client) => client.name === chat.clientName) || selectedClient }
+      : { type: "general", client: null };
+
+    if (nextMode.type === "client") {
+      setSelectedClient(nextMode.client);
+      setRecentClients((current) => [nextMode.client, ...current.filter((item) => item.name !== nextMode.client.name)].slice(0, 2));
+    }
+
+    clearTimeout(voiceTimer.current);
+    setListening(false);
+    setMode(nextMode);
+    setModeOpen(false);
+    setClientSearchOpen(false);
+    setMessages([
+      { from: "user", text: chat.prompt },
+      { from: "bossy", ...bossyAnswerFor(nextMode, chat.prompt) },
+    ]);
+    setAnswerContext(nextMode);
+    setQuery("");
+    setActiveDoc(null);
+    setRecentOpen(false);
+    setPage("home");
+  }
+
+  function deleteRecentChat(chatId) {
+    setRecentChats((current) => current.filter((chat) => chat.id !== chatId));
+  }
+
   return (
     <div className={`ai-layout bossy-page home-general ${activeDoc ? "document-open" : ""} ${mode.type === "client" ? "green-theme" : "purple-theme"}`}>
-      <section className="home-page">
-        <header className="home-topbar">
+      <section className={`home-page ${messages.length === 0 ? "home-fit" : ""}`}>
+        <header className={`home-topbar ${messages.length > 0 ? "chat-active" : ""}`}>
           <div className="home-brand"><img src="/care-companion-logo.png" alt="Care Companion" /></div>
           <div className="home-spacer" />
-          <label className="top-select">
+          {messages.length === 0 && <label className="top-select">
             <select className="group-switch" value={group} onChange={(e) => setGroup(e.target.value)}>{availableGroups.map((g) => <option key={g}>{g}</option>)}</select>
             <span>Current Group</span>
-          </label>
+          </label>}
           <button className="icon-button menu-only" onClick={openMenu}><Icon name="menu" /></button>
         </header>
-        {messages.length > 0 && <div className="new-chat-row"><button className="ghost new-chat-button" onClick={resetChat}>Back</button><button className="ghost new-chat-button" onClick={resetChat}><Icon name="spark" />New chat</button></div>}
+        {messages.length > 0 && <div className="new-chat-row"><button className="ghost new-chat-button icon-only" onClick={resetChat} aria-label="Back"><Icon name="back" /></button><button className="ghost new-chat-button icon-only" onClick={resetChat} aria-label="New chat"><Icon name="plus" /></button></div>}
         {messages.length === 0 ? (
           <section className="bossy-start">
             <h1>{mode.type === "client" ? `Ask Bossy About ${mode.client.name}` : `Hi ${firstName}, I'm Bossy.`}</h1>
-            <p>{mode.type === "client" ? `Client-specific care guidance prioritised from ${mode.client.name}'s approved documents.` : "Choose one of the actions below or ask me any question based on your approved care documents."}</p>
             <div className="chatgpt-composer">
               <input ref={inputRef} value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Ask Bossy" placeholder={mode.type === "client" ? `Ask about ${mode.client.name}...` : "Ask Bossy..."} onKeyDown={(e) => e.key === "Enter" && ask(query)} />
               <div className="mode-control">
@@ -360,29 +497,24 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
                 {modeOpen && <ModeMenu clients={recentClients} onSelect={chooseClientMode} onConfigure={searchClientMode} onGeneral={chooseGeneralMode} />}
               </div>
               <button className={`composer-mic ${listening ? "listening" : ""}`} onClick={toggleVoice} aria-label="Use voice input"><Icon name="mic" /></button>
-              <button className="composer-action" onClick={() => ask(query || (mode.type === "client" ? clientPrompts[0] : generalPrompts[0]))}><Icon name="send" /></button>
-            </div>
-            {listening && <div className="voice-state"><span>Listening...</span><button className="voice-stop" onClick={stopVoice}>Stop</button></div>}
-            <div className="initial-suggestions">
-              <button className="suggestion purple-suggestion" onClick={() => inputRef.current?.focus()}>
-                <Icon name="spark" />
-                <span>Ask Bossy General Query</span>
-              </button>
-              <button className="suggestion green-suggestion" onClick={() => chooseClientMode(selectedClient)}>
-                <Icon name="user" />
-                <span>Ask Bossy Client Query</span>
-              </button>
+              <button className="composer-action" onClick={() => ask(query || visibleSuggestions[0])}><Icon name="send" /></button>
             </div>
             <div className="initial-suggestions general-prompts">
-              {(mode.type === "client" ? clientPrompts.slice(0, 2) : visibleGeneralPrompts).map((prompt) => <button key={prompt} className={`suggestion ${mode.type === "client" ? "green-suggestion" : "purple-suggestion"}`} onClick={() => ask(prompt)}><Icon name={mode.type === "client" ? "user" : "spark"} /><span>{prompt}</span></button>)}
+              {visibleSuggestions.map((prompt) => {
+                const clientSuggestion = mode.type === "client" && prompt.includes(mode.client.name);
+                return <button key={prompt} className={`suggestion ${clientSuggestion ? "green-suggestion" : "purple-suggestion"}`} onClick={() => ask(prompt)}><Icon name={clientSuggestion ? "user" : "spark"} /><span>{prompt}</span></button>;
+              })}
             </div>
-            <p className="home-guidance">{mode.type === "client" ? "Client-specific guidance is prioritised over general company guidance." : "Approved document-based guidance only. Always verify with management and use professional judgement."}</p>
           </section>
         ) : (
           <section className="home-chat">
             <div className="chat-thread">
-              {messages.map((message, index) => <ChatBubble key={`${message.from}-${index}`} message={message} user={user} />)}
-              <SourceCards docs={answerDocs} setActiveDoc={setActiveDoc} clientFirst={answerContext?.type === "client"} />
+              {messages.map((message, index) => (
+                <React.Fragment key={`${message.from}-${index}`}>
+                  <ChatBubble message={message} user={user} />
+                  {message.from === "bossy" && message.docs && <SourceCards docs={message.docs} setActiveDoc={setActiveDoc} clientFirst={message.clientFirst} />}
+                </React.Fragment>
+              ))}
               {answerContext?.type === "client" && <p className="priority-notice">Client-specific guidance is prioritised over general company guidance.</p>}
             </div>
             <div className="chatgpt-composer chat-bottom-composer">
@@ -394,10 +526,9 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
               <button className={`composer-mic ${listening ? "listening" : ""}`} onClick={toggleVoice} aria-label="Use voice input"><Icon name="mic" /></button>
               <button className="composer-action" onClick={() => ask(query)}><Icon name="send" /></button>
             </div>
-            {listening && <div className="voice-state chat-voice-state"><span>Listening...</span><button className="voice-stop" onClick={stopVoice}>Stop</button></div>}
           </section>
         )}
-        <RecentChats open={recentOpen} setOpen={setRecentOpen} />
+        <RecentChats open={recentOpen} setOpen={setRecentOpen} chats={recentChats} onOpen={openRecentChat} onDelete={deleteRecentChat} />
         {clientSearchOpen && <ClientSearchModal onClose={() => setClientSearchOpen(false)} onGeneral={chooseGeneralMode} onSelect={(clientFromSearch) => { chooseClientMode(clientFromSearch); setClientSearchOpen(false); }} />}
       </section>
       <DocumentPanel doc={activeDoc} close={() => setActiveDoc(null)} ack={ack} setAck={setAck} />
@@ -431,11 +562,24 @@ function NotificationsPage() {
   );
 }
 
-function RecentChats({ open, setOpen }) {
+function RecentChats({ open, setOpen, chats = [], onOpen, onDelete }) {
   return (
     <section className="section-block">
       <div className="section-title"><h2>Recent chats</h2><button className="link" onClick={() => setOpen(!open)}>{open ? "Hide" : "View All ->"}</button></div>
-      {open && <div className="chat-list">{["Medication refusal process", "Toby seizure protocol", "Safeguarding concern wording"].map((c) => <button key={c} className="row-card">{c}<span>Bossy</span></button>)}</div>}
+      {open && (
+        <div className="chat-list recent-chat-list">
+          {chats.map((chat) => (
+            <article key={chat.id} className="row-card recent-chat-card">
+              <button className="recent-chat-open" onClick={() => onOpen(chat)}>
+                <strong>{chat.title}</strong>
+                <span>{chat.mode === "client" ? chat.clientName : "General"}</span>
+              </button>
+              <button className="recent-chat-delete" onClick={() => onDelete(chat.id)} aria-label={`Delete ${chat.title}`}>×</button>
+            </article>
+          ))}
+          {chats.length === 0 && <p className="empty-state">No recent chats.</p>}
+        </div>
+      )}
     </section>
   );
 }
@@ -450,7 +594,6 @@ function AIPage({ type, setPage, user, group, setGroup, availableGroups, openMen
   const [listening, setListening] = useState(false);
   const voiceTimer = useRef(null);
   const client = selectedClient || clients[0];
-  const docs = isClient ? [...getClientDocs(client.name).slice(0, 4), generalDocs[0]] : [generalDocs[0], generalDocs[1]];
   const prompts = isClient ? [`What should I check first for ${client.name}?`, `${client.name} medication guidance`, `${client.name} risk assessment`, `${client.name} care plan summary`] : ["Medication refusal procedure", "Fire evacuation guidance", "Safeguarding concern", "PPE requirements"];
   const visibleClientPrompts = prompts.slice(0, 2);
 
@@ -459,24 +602,23 @@ function AIPage({ type, setPage, user, group, setGroup, availableGroups, openMen
   function ask(prompt) {
     const cleanPrompt = prompt.trim();
     if (!cleanPrompt) return;
-    setMessages((m) => [...m, { from: "user", text: cleanPrompt }, { from: "bossy", text: isClient ? `For ${client.name}, use the client care plan first, then risk assessments, medication guidance, and supporting documents before referring to general company policy.` : "Follow the approved policy: record the facts, check immediate safety, escalate to management, and document the outcome in the care record." }]);
+    const answer = bossyAnswerFor(isClient ? { type: "client", client } : { type: "general", client: null }, cleanPrompt);
+    setMessages((m) => [...m, { from: "user", text: cleanPrompt }, { from: "bossy", text: answer.text, docs: answer.docs, clientFirst: answer.clientFirst }]);
     setQuery("");
     setRecentOpen(true);
   }
 
   function toggleVoice() {
-    if (!listening) {
-      setListening(true);
-      setQuery("");
-    }
-  }
-
-  function stopVoice() {
     if (listening) {
       clearTimeout(voiceTimer.current);
       setListening(false);
-      setQuery(isClient ? `Please explain ${client.name}'s medication guidance.` : "Please explain the medication refusal procedure.");
+      return;
     }
+    setListening(true);
+    setQuery("");
+    voiceTimer.current = setTimeout(() => {
+      setQuery(isClient ? `Please explain ${client.name}'s medication guidance.` : "Please explain the medication refusal procedure.");
+    }, 700);
   }
 
   function selectClient(nextClient) {
@@ -511,21 +653,20 @@ function AIPage({ type, setPage, user, group, setGroup, availableGroups, openMen
 
   return (
     <div className={`ai-layout bossy-page home-general ${activeDoc ? "document-open" : ""} ${isClient ? "green-theme" : "purple-theme"}`}>
-      <section className="home-page">
-        <header className="home-topbar">
+      <section className={`home-page ${messages.length === 0 ? "home-fit" : ""}`}>
+        <header className={`home-topbar ${messages.length > 0 ? "chat-active" : ""}`}>
           <div className="home-brand"><img src="/care-companion-logo.png" alt="Care Companion" /></div>
           <div className="home-spacer" />
-          <label className="top-select">
+          {messages.length === 0 && <label className="top-select">
             <select className="group-switch" value={group} onChange={(e) => setGroup(e.target.value)}>{availableGroups.map((g) => <option key={g}>{g}</option>)}</select>
             <span>Current Group</span>
-          </label>
+          </label>}
           <button className="icon-button menu-only" onClick={openMenu}><Icon name="menu" /></button>
         </header>
-        {messages.length > 0 && <div className="new-chat-row"><button className="ghost new-chat-button" onClick={backToStart}>Back</button><button className="ghost new-chat-button" onClick={resetChat}><Icon name="spark" />New chat</button></div>}
+        {messages.length > 0 && <div className="new-chat-row"><button className="ghost new-chat-button icon-only" onClick={backToStart} aria-label="Back"><Icon name="back" /></button><button className="ghost new-chat-button icon-only" onClick={resetChat} aria-label="New chat"><Icon name="plus" /></button></div>}
         {messages.length === 0 ? (
           <section className="bossy-start">
             <h1>Ask Bossy About {client.name}</h1>
-            <p>Client-specific care guidance prioritised from {client.name}'s approved documents.</p>
             <div className="risk-strip">{client.risks.map((risk) => <span key={risk}>{risk}</span>)}</div>
             <div className="chatgpt-composer">
               <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Ask Bossy" placeholder={`Ask about ${client.name}...`} onKeyDown={(e) => e.key === "Enter" && ask(query)} />
@@ -536,17 +677,19 @@ function AIPage({ type, setPage, user, group, setGroup, availableGroups, openMen
               <button className={`composer-mic ${listening ? "listening" : ""}`} onClick={toggleVoice} aria-label="Use voice input"><Icon name="mic" /></button>
               <button className="composer-action" onClick={() => ask(query || prompts[0])}><Icon name="send" /></button>
             </div>
-            {listening && <div className="voice-state"><span>Listening...</span><button className="voice-stop" onClick={stopVoice}>Stop</button></div>}
             <div className="initial-suggestions">
               {visibleClientPrompts.map((p) => <button key={p} className="suggestion green-suggestion" onClick={() => ask(p)}><Icon name="user" /><span>{p}</span></button>)}
             </div>
-            <p className="home-guidance">Client-specific guidance is prioritised over general company guidance.</p>
           </section>
         ) : (
           <section className="home-chat">
             <div className="chat-thread">
-              {messages.map((message, index) => <ChatBubble key={`${message.from}-${index}`} message={message} user={user} />)}
-              <SourceCards docs={docs} setActiveDoc={setActiveDoc} clientFirst={isClient} />
+              {messages.map((message, index) => (
+                <React.Fragment key={`${message.from}-${index}`}>
+                  <ChatBubble message={message} user={user} />
+                  {message.from === "bossy" && message.docs && <SourceCards docs={message.docs} setActiveDoc={setActiveDoc} clientFirst={message.clientFirst} />}
+                </React.Fragment>
+              ))}
               <p className="priority-notice">Client-specific guidance is prioritised over general company guidance.</p>
             </div>
             <div className="chatgpt-composer chat-bottom-composer">
@@ -558,7 +701,6 @@ function AIPage({ type, setPage, user, group, setGroup, availableGroups, openMen
               <button className={`composer-mic ${listening ? "listening" : ""}`} onClick={toggleVoice} aria-label="Use voice input"><Icon name="mic" /></button>
               <button className="composer-action" onClick={() => ask(query)}><Icon name="send" /></button>
             </div>
-            {listening && <div className="voice-state chat-voice-state"><span>Listening...</span><button className="voice-stop" onClick={stopVoice}>Stop</button></div>}
           </section>
         )}
         <RecentChats open={recentOpen} setOpen={setRecentOpen} />
