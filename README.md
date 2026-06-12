@@ -13,6 +13,19 @@ Bossy has one main chat experience on the Home page with a mode chip:
 
 Purple represents General Bossy. Green represents Client Bossy.
 
+The Home page is intentionally minimal and ChatGPT-like: a centred greeting, one rounded composer, a mode chip, microphone button, send button, and two most-asked suggestions at a time. Bossy General is not a separate page; Home is the General Bossy experience.
+
+Each typed or mock voice-transcribed statement is treated as a unique query. The frontend mock chooses a topic-specific answer and references based on the entered wording, then shows source cards directly under that Bossy response.
+
+Voice input is mocked as a frontend-only flow:
+
+1. Tap the microphone to start recording
+2. The microphone changes state
+3. Mock transcription appears in the input
+4. Tap again to stop
+5. Review or edit the text
+6. Send with the arrow button
+
 ## General vs Client Mode
 
 General mode uses company-wide documents only.
@@ -27,6 +40,8 @@ Client mode prioritises the selected client’s documents before general company
 
 Client-specific source cards appear first and are visually marked as higher priority.
 
+The mode chip controls the knowledge context. It supports General, recent client names, and a Search option for selecting a different client. Selecting a client switches Bossy into client mode and updates the composer placeholder, suggestions, source priority, and answer behaviour.
+
 ## Multi-Company Groups
 
 Care Companion supports a user belonging to one or more companies/groups, such as:
@@ -36,6 +51,8 @@ Care Companion supports a user belonging to one or more companies/groups, such a
 - Spire Home Care
 
 The current group switcher changes the visible company context in the mock UI.
+
+On mobile, the initial Home screen is designed to fit the logo/menu row at the top, Bossy in the middle, and Recent chats at the bottom without requiring vertical scrolling.
 
 ## Role-Based Access
 
@@ -68,6 +85,19 @@ Bossy answers include clickable source cards. Clicking a source opens an in-page
 - Read/Acknowledge button
 
 No documents open in a new browser tab.
+
+Recent chats can be expanded from the Home page. Opening a recent client chat restores that conversation in the correct client context unless the user has deleted it from the mock history.
+
+## UI Polish
+
+The prototype includes current visual refinements:
+
+- Responsive mobile and desktop layouts
+- Faint fixed Care Companion watermark on Home and chat pages
+- Header group switcher hidden after a chat starts to avoid overlap
+- Icon-only Back and New chat controls in active conversations
+- Scrollable recent chat history
+- A 5-second login animation using the saxophone logo mark with animated care symbols and wave lines coming out of the saxophone
 
 ## Current Status
 
