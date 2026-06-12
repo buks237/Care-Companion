@@ -288,19 +288,19 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
   }
 
   function toggleVoice() {
+    if (!listening) {
+      setListening(true);
+      setQuery("");
+    }
+  }
+
+  function stopVoice() {
     if (listening) {
       clearTimeout(voiceTimer.current);
       setListening(false);
-      return;
+      setQuery(mode.type === "client" ? `Please explain ${mode.client.name}'s medication guidance.` : "Please explain the medication refusal procedure.");
+      inputRef.current?.focus();
     }
-    const transcript = mode.type === "client" ? `What should I check first for ${mode.client.name}?` : "What should I do if medication is refused?";
-    setListening(true);
-    setQuery("");
-    voiceTimer.current = setTimeout(() => {
-      setListening(false);
-      setQuery(transcript);
-      ask(transcript);
-    }, 1100);
   }
   const visibleGeneralPrompts = generalPrompts.slice(0, 2);
   const modeLabel = mode.type === "client" ? mode.client.name : "General";
@@ -362,7 +362,7 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
               <button className={`composer-mic ${listening ? "listening" : ""}`} onClick={toggleVoice} aria-label="Use voice input"><Icon name="mic" /></button>
               <button className="composer-action" onClick={() => ask(query || (mode.type === "client" ? clientPrompts[0] : generalPrompts[0]))}><Icon name="send" /></button>
             </div>
-            {listening && <p className="voice-state">listening...</p>}
+            {listening && <div className="voice-state"><span>Listening...</span><button className="voice-stop" onClick={stopVoice}>Stop</button></div>}
             <div className="initial-suggestions">
               <button className="suggestion purple-suggestion" onClick={() => inputRef.current?.focus()}>
                 <Icon name="spark" />
@@ -394,7 +394,7 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
               <button className={`composer-mic ${listening ? "listening" : ""}`} onClick={toggleVoice} aria-label="Use voice input"><Icon name="mic" /></button>
               <button className="composer-action" onClick={() => ask(query)}><Icon name="send" /></button>
             </div>
-            {listening && <p className="voice-state chat-voice-state">listening...</p>}
+            {listening && <div className="voice-state chat-voice-state"><span>Listening...</span><button className="voice-stop" onClick={stopVoice}>Stop</button></div>}
           </section>
         )}
         <RecentChats open={recentOpen} setOpen={setRecentOpen} />
@@ -465,19 +465,18 @@ function AIPage({ type, setPage, user, group, setGroup, availableGroups, openMen
   }
 
   function toggleVoice() {
+    if (!listening) {
+      setListening(true);
+      setQuery("");
+    }
+  }
+
+  function stopVoice() {
     if (listening) {
       clearTimeout(voiceTimer.current);
       setListening(false);
-      return;
+      setQuery(isClient ? `Please explain ${client.name}'s medication guidance.` : "Please explain the medication refusal procedure.");
     }
-    const transcript = isClient ? `What should I check first for ${client.name}?` : "What should I do if medication is refused?";
-    setListening(true);
-    setQuery("");
-    voiceTimer.current = setTimeout(() => {
-      setListening(false);
-      setQuery(transcript);
-      ask(transcript);
-    }, 1100);
   }
 
   function selectClient(nextClient) {
@@ -537,7 +536,7 @@ function AIPage({ type, setPage, user, group, setGroup, availableGroups, openMen
               <button className={`composer-mic ${listening ? "listening" : ""}`} onClick={toggleVoice} aria-label="Use voice input"><Icon name="mic" /></button>
               <button className="composer-action" onClick={() => ask(query || prompts[0])}><Icon name="send" /></button>
             </div>
-            {listening && <p className="voice-state">listening...</p>}
+            {listening && <div className="voice-state"><span>Listening...</span><button className="voice-stop" onClick={stopVoice}>Stop</button></div>}
             <div className="initial-suggestions">
               {visibleClientPrompts.map((p) => <button key={p} className="suggestion green-suggestion" onClick={() => ask(p)}><Icon name="user" /><span>{p}</span></button>)}
             </div>
@@ -559,7 +558,7 @@ function AIPage({ type, setPage, user, group, setGroup, availableGroups, openMen
               <button className={`composer-mic ${listening ? "listening" : ""}`} onClick={toggleVoice} aria-label="Use voice input"><Icon name="mic" /></button>
               <button className="composer-action" onClick={() => ask(query)}><Icon name="send" /></button>
             </div>
-            {listening && <p className="voice-state chat-voice-state">listening...</p>}
+            {listening && <div className="voice-state chat-voice-state"><span>Listening...</span><button className="voice-stop" onClick={stopVoice}>Stop</button></div>}
           </section>
         )}
         <RecentChats open={recentOpen} setOpen={setRecentOpen} />
