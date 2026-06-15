@@ -122,14 +122,67 @@ function bossyReplyFor(mode, prompt) {
   return bossyAnswerFor(mode, prompt).text;
 }
 
+function promptTopic(text) {
+  const lower = text.toLowerCase();
+  const clientName = clients.find((client) => lower.includes(client.name.toLowerCase()))?.name;
+  if (clientName) {
+    if (lower.includes("check first") || lower.includes("first check") || lower.includes("check")) return `${clientName} first checks`;
+    if (lower.includes("seizure")) return `${clientName} seizure response`;
+    if ((lower.includes("medication") || lower.includes("medicine")) && lower.includes("refus")) return `${clientName} medication refusal`;
+    if (lower.includes("medication") || lower.includes("medicine")) return `${clientName} medication guidance`;
+    if (lower.includes("risk") || lower.includes("fall")) return `${clientName} risk guidance`;
+    if (lower.includes("care plan")) return `${clientName} care plan`;
+    if (lower.includes("moving") || lower.includes("handling") || lower.includes("transfer")) return `${clientName} moving and handling`;
+    return `${clientName} care guidance`;
+  }
+  if ((lower.includes("medication") || lower.includes("medicine")) && lower.includes("refus")) return "Medication refusal steps";
+  if (lower.includes("medication") || lower.includes("medicine")) return "Medication guidance";
+  if (lower.includes("safeguarding") || lower.includes("concern")) return "Safeguarding reporting";
+  if (lower.includes("seizure")) return "Seizure response";
+  if (lower.includes("ppe")) return "PPE requirements";
+  if (lower.includes("moving") || lower.includes("handling") || lower.includes("transfer")) return "Moving and handling";
+  if (lower.includes("fall")) return "Falls risk support";
+  if (lower.includes("care plan")) return "Care plan guidance";
+  if (lower.includes("risk")) return "Risk assessment guidance";
+  if (lower.includes("fire") || lower.includes("evacuation")) return "Fire evacuation guidance";
+  if (lower.includes("hr") || lower.includes("absence") || lower.includes("policy")) return "Company policy guidance";
+  return text.replace(/[?.!]+$/, "").slice(0, 32);
+}
+
+function chatSummaryTitle(messages) {
+  const firstQuestion = messages.find((message) => message.from === "user")?.text;
+  return firstQuestion ? promptTopic(firstQuestion) : "New Bossy chat";
+}
+
+function chatContextLabel(chat) {
+  const labels = chat.contexts || [chat.mode === "client" ? chat.clientName : "General"];
+  return labels.filter(Boolean).join(" / ");
+}
+
+function createRecentChat({ id, mode, prompt }) {
+  const answer = bossyAnswerFor(mode, prompt);
+  const messages = [
+    { from: "user", text: prompt },
+    { from: "bossy", text: answer.text, docs: answer.docs, clientFirst: answer.clientFirst },
+  ];
+  return {
+    id,
+    title: chatSummaryTitle(messages),
+    mode: mode.type,
+    clientName: mode.client?.name,
+    contexts: [mode.type === "client" ? mode.client.name : "General"],
+    messages,
+  };
+}
+
 const initialRecentChats = [
-  { id: "recent-medication", title: "Medication refusal process", mode: "general", prompt: "What should I do if medication is refused?" },
-  { id: "recent-toby-seizure", title: "Toby seizure protocol", mode: "client", clientName: "Toby", prompt: "What should I do after Toby has a seizure?" },
-  { id: "recent-michael-medication", title: "Michael T medication guidance", mode: "client", clientName: "Michael T", prompt: "What medication guidance applies to Michael T?" },
-  { id: "recent-safeguarding", title: "Safeguarding concern wording", mode: "general", prompt: "How do I report a safeguarding concern?" },
-  { id: "recent-ppe", title: "PPE for a visit", mode: "general", prompt: "What PPE do I need for a visit?" },
-  { id: "recent-michael-p-falls", title: "Michael P falls risk", mode: "client", clientName: "Michael P", prompt: "What should I check first for Michael P?" },
-  { id: "recent-moving", title: "Moving and handling guidance", mode: "general", prompt: "What is the moving and handling guidance?" },
+  createRecentChat({ id: "recent-medication", mode: { type: "general", client: null }, prompt: "What should I do if medication is refused?" }),
+  createRecentChat({ id: "recent-toby-seizure", mode: { type: "client", client: clients[0] }, prompt: "What should I do after Toby has a seizure?" }),
+  createRecentChat({ id: "recent-michael-medication", mode: { type: "client", client: clients[1] }, prompt: "What medication guidance applies to Michael T?" }),
+  createRecentChat({ id: "recent-safeguarding", mode: { type: "general", client: null }, prompt: "How do I report a safeguarding concern?" }),
+  createRecentChat({ id: "recent-ppe", mode: { type: "general", client: null }, prompt: "What PPE do I need for a visit?" }),
+  createRecentChat({ id: "recent-michael-p-falls", mode: { type: "client", client: clients[2] }, prompt: "What should I check first for Michael P?" }),
+  createRecentChat({ id: "recent-moving", mode: { type: "general", client: null }, prompt: "What is the moving and handling guidance?" }),
 ];
 
 const initialUsers = [
@@ -193,10 +246,10 @@ function App() {
     <div className="shell">
       <Sidebar nav={nav} page={page} setPage={setPage} open={sidebarOpen} close={() => setSidebarOpen(false)} role={role} />
       <main className="main">
-        {page !== "home" && page !== "general-ai" && page !== "client-ai" && <button className="global-menu" onClick={() => setSidebarOpen(true)}><Icon name="menu" /></button>}
+        {page !== "home" && page !== "general-ai" && page !== "client-ai" && page !== "general-library" && page !== "client-library" && <button className="global-menu" onClick={() => setSidebarOpen(true)}><Icon name="menu" /></button>}
         {(page === "home" || page === "general-ai" || page === "client-ai") && <Home setPage={setPage} user={currentUser} group={group} setGroup={setGroup} availableGroups={availableGroups} openMenu={() => setSidebarOpen(true)} recentOpen={recentOpen} setRecentOpen={setRecentOpen} activeDoc={activeDoc} setActiveDoc={setActiveDoc} selectedClient={selectedClient} setSelectedClient={setSelectedClient} ack={ack} setAck={setAck} />}
-        {page === "general-library" && <Library type="general" docs={generalDocs} ack={ack} setAck={setAck} activeDoc={activeDoc} setActiveDoc={setActiveDoc} />}
-        {page === "client-library" && <Library type="client" docs={selectedClientDocs} ack={ack} setAck={setAck} activeDoc={activeDoc} setActiveDoc={setActiveDoc} selectedClient={selectedClient} setSelectedClient={setSelectedClient} />}
+        {page === "general-library" && <Library type="general" docs={generalDocs} ack={ack} setAck={setAck} activeDoc={activeDoc} setActiveDoc={setActiveDoc} group={group} setGroup={setGroup} availableGroups={availableGroups} openMenu={() => setSidebarOpen(true)} setPage={setPage} />}
+        {page === "client-library" && <Library type="client" docs={selectedClientDocs} ack={ack} setAck={setAck} activeDoc={activeDoc} setActiveDoc={setActiveDoc} selectedClient={selectedClient} setSelectedClient={setSelectedClient} group={group} setGroup={setGroup} availableGroups={availableGroups} openMenu={() => setSidebarOpen(true)} setPage={setPage} />}
         {page === "acknowledgements" && <Acknowledgements ack={ack} setAck={setAck} setActiveDoc={setActiveDoc} activeDoc={activeDoc} />}
         {page === "notifications" && <NotificationsPage />}
         {page === "profile" && <Profile user={currentUser} group={group} setGroup={setGroup} availableGroups={availableGroups} onLogout={handleLogout} ack={ack} />}
@@ -222,6 +275,165 @@ function Icon({ name }) {
   }
   const icons = { home: "⌂", spark: "✦", user: "○", book: "▤", folder: "▥", check: "✓", profile: "◌", upload: "↑", shield: "◇", bell: "!", menu: "☰", send: "→", search: "⌕", back: "←", plus: "+" };
   return <span className="icon" aria-hidden="true">{icons[name] || "•"}</span>;
+}
+
+function LibraryFolderArt({ tone = "general", icon = "documents" }) {
+  const purple = "#5f3dc4";
+  const green = "#2f9e74";
+  const navy = "#10254f";
+  const accent = tone === "client" ? green : purple;
+  const soft = tone === "client" ? "#e8f8f1" : "#f2edff";
+  const renderIcon = () => {
+    if (icon === "business") {
+      return (
+        <>
+          <rect x="28" y="29" width="40" height="30" rx="7" fill="#fff" stroke={navy} strokeWidth="3" />
+          <path d="M34 51V40M46 51V34M58 51V43" stroke={green} strokeWidth="4" strokeLinecap="round" />
+          <path d="M31 25h34M38 22h20" stroke={accent} strokeWidth="3" strokeLinecap="round" />
+          <path d="M35 36h6M53 36h8" stroke={navy} strokeWidth="2.5" strokeLinecap="round" />
+        </>
+      );
+    }
+    if (icon === "care") {
+      return (
+        <>
+          <path d="M48 52s-16-9-16-21a9 9 0 0 1 16-5 9 9 0 0 1 16 5c0 12-16 21-16 21Z" fill="#fff" stroke={accent} strokeWidth="3" />
+          <path d="M24 55c8-8 18-7 25-1M72 55c-8-8-18-7-25-1" fill="none" stroke={green} strokeWidth="4" strokeLinecap="round" />
+          <path d="M48 31v13M41.5 37.5h13" stroke={green} strokeWidth="3.5" strokeLinecap="round" />
+        </>
+      );
+    }
+    if (icon === "children") {
+      return (
+        <>
+          <circle cx="38" cy="35" r="7" fill="#fff" stroke={navy} strokeWidth="3" />
+          <circle cx="59" cy="35" r="6" fill="#fff" stroke={green} strokeWidth="3" />
+          <path d="M27 58c4-11 21-11 25 0M50 58c3-9 18-9 21 0" fill="none" stroke={accent} strokeWidth="3.5" strokeLinecap="round" />
+          <path d="M48 20 51 26 58 27 53 32 54 39 48 35 42 39 43 32 38 27 45 26Z" fill="#fff" stroke={green} strokeWidth="2.5" strokeLinejoin="round" />
+        </>
+      );
+    }
+    if (icon === "clinical") {
+      return (
+        <>
+          <path d="M48 23 68 31v12c0 12-8 20-20 25-12-5-20-13-20-25V31l20-8Z" fill="#fff" stroke={navy} strokeWidth="3" />
+          <path d="M48 36v16M40 44h16" stroke={green} strokeWidth="4" strokeLinecap="round" />
+          <path d="M29 23c5-5 12-7 19-7s14 2 19 7" fill="none" stroke={accent} strokeWidth="3" strokeLinecap="round" />
+        </>
+      );
+    }
+    if (icon === "safety") {
+      return (
+        <>
+          <rect x="31" y="23" width="34" height="41" rx="6" fill="#fff" stroke={navy} strokeWidth="3" />
+          <path d="M41 23a7 7 0 0 1 14 0" fill="none" stroke={accent} strokeWidth="3" />
+          <path d="M40 42h16M40 51h11" stroke={green} strokeWidth="3" strokeLinecap="round" />
+          <path d="m38 33 5 5 13-14" fill="none" stroke={green} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M66 30h7M70 26v8" stroke={accent} strokeWidth="3" strokeLinecap="round" />
+        </>
+      );
+    }
+    if (icon === "hr") {
+      return (
+        <>
+          <rect x="28" y="22" width="40" height="42" rx="12" fill="#fff" stroke={navy} strokeWidth="3" />
+          <circle cx="48" cy="38" r="8" fill="none" stroke={green} strokeWidth="3" />
+          <path d="M34 58c4-12 24-12 28 0" fill="none" stroke={accent} strokeWidth="3.5" strokeLinecap="round" />
+          <path d="M25 37h8M63 37h8M48 16v8" stroke={green} strokeWidth="3" strokeLinecap="round" />
+        </>
+      );
+    }
+    if (icon === "paediatric") {
+      return (
+        <>
+          <path d="M28 47c0-14 10-24 20-24s20 10 20 24H28Z" fill="#fff" stroke={navy} strokeWidth="3" />
+          <path d="M33 47c2 11 28 11 30 0" fill="none" stroke={green} strokeWidth="3.5" strokeLinecap="round" />
+          <circle cx="43" cy="37" r="2.5" fill={accent} />
+          <circle cx="53" cy="37" r="2.5" fill={accent} />
+          <path d="M42 24c-3-7 9-9 12-2" fill="none" stroke={green} strokeWidth="3" strokeLinecap="round" />
+        </>
+      );
+    }
+    if (icon === "safeguarding") {
+      return (
+        <>
+          <path d="M25 44 48 24l23 20v20H31V44" fill="#fff" stroke={navy} strokeWidth="3" strokeLinejoin="round" />
+          <path d="M48 37 60 42v7c0 8-5 13-12 16-7-3-12-8-12-16v-7l12-5Z" fill={soft} stroke={accent} strokeWidth="3" />
+          <path d="m43 50 4 4 8-10" fill="none" stroke={green} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+        </>
+      );
+    }
+    if (icon === "nutrition") {
+      return (
+        <>
+          <path d="M30 47h36c-1 10-8 17-18 17s-17-7-18-17Z" fill="#fff" stroke={navy} strokeWidth="3" />
+          <path d="M34 47c2-9 10-16 20-15 8 1 14 6 16 15" fill="none" stroke={green} strokeWidth="3" strokeLinecap="round" />
+          <path d="M40 33c-4-7 3-12 10-11 0 8-4 12-10 11ZM57 31c4-8 12-8 15-2-5 5-10 6-15 2Z" fill="#fff" stroke={accent} strokeWidth="2.5" strokeLinejoin="round" />
+        </>
+      );
+    }
+    if (icon === "seizure") {
+      return (
+        <>
+          <path d="M48 52s-16-9-16-21a9 9 0 0 1 16-5 9 9 0 0 1 16 5c0 12-16 21-16 21Z" fill="#fff" stroke={accent} strokeWidth="3" />
+          <path d="M27 42h12l5-10 8 22 5-12h12" fill="none" stroke={green} strokeWidth="3.5" strokeLinecap="round" strokeLinejoin="round" />
+          <path d="M66 21 62 29M74 30l-8 3" stroke={navy} strokeWidth="3" strokeLinecap="round" />
+        </>
+      );
+    }
+    if (icon === "communication") {
+      return (
+        <>
+          <path d="M27 26h42a7 7 0 0 1 7 7v16a7 7 0 0 1-7 7H50L38 64v-8H27a7 7 0 0 1-7-7V33a7 7 0 0 1 7-7Z" fill="#fff" stroke={navy} strokeWidth="3" />
+          <path d="M34 39h25M34 48h16" stroke={green} strokeWidth="3" strokeLinecap="round" />
+          <circle cx="66" cy="40" r="4" fill={accent} />
+        </>
+      );
+    }
+    if (icon === "risk") {
+      return (
+        <>
+          <path d="M48 20 74 63H22L48 20Z" fill="#fff" stroke={navy} strokeWidth="3" strokeLinejoin="round" />
+          <path d="M48 36v13" stroke={green} strokeWidth="4" strokeLinecap="round" />
+          <circle cx="48" cy="56" r="2.8" fill={accent} />
+          <path d="M26 24c5-4 10-6 16-7M70 24c-5-4-10-6-16-7" stroke={accent} strokeWidth="3" strokeLinecap="round" />
+        </>
+      );
+    }
+    if (icon === "medication") {
+      return (
+        <>
+          <rect x="28" y="34" width="41" height="18" rx="9" transform="rotate(-28 48.5 43)" fill="#fff" stroke={navy} strokeWidth="3" />
+          <path d="M47 33 55 48" stroke={green} strokeWidth="3" strokeLinecap="round" />
+          <rect x="34" y="48" width="26" height="15" rx="7.5" fill="#fff" stroke={accent} strokeWidth="3" />
+          <path d="M47 52v7M43.5 55.5h7" stroke={green} strokeWidth="2.8" strokeLinecap="round" />
+        </>
+      );
+    }
+    if (icon === "documents") {
+      return (
+        <>
+          <path d="M35 24h23l9 10v29H35V24Z" fill="#fff" stroke={navy} strokeWidth="3" strokeLinejoin="round" />
+          <path d="M58 24v11h9M43 44h15M43 53h15" stroke={green} strokeWidth="3" strokeLinecap="round" />
+          <path d="M27 32h8v31h23" fill="none" stroke={accent} strokeWidth="3" strokeLinecap="round" />
+        </>
+      );
+    }
+    return (
+      <>
+        <path d="M24 28h20c5 0 8 3 8 8v25c-2-3-5-5-9-5H24V28Z" fill="#fff" stroke={navy} strokeWidth="3" />
+        <path d="M72 28H52c-5 0-8 3-8 8v25c2-3 5-5 9-5h19V28Z" fill="#fff" stroke={green} strokeWidth="3" />
+      </>
+    );
+  };
+  return (
+    <svg className="folder-art" viewBox="0 0 96 72" role="img" aria-hidden="true">
+      <circle cx="48" cy="40" r="31" fill={soft} />
+      <path d="M19 59c10-8 48-8 58 0" stroke={accent} strokeWidth="2.5" strokeLinecap="round" opacity="0.22" />
+      <path d="M25 17h8M29 13v8M70 20h6M73 17v6" stroke={accent} strokeWidth="2.5" strokeLinecap="round" opacity="0.65" />
+      {renderIcon()}
+    </svg>
+  );
 }
 
 function Login({ users, onLogin }) {
@@ -325,17 +537,45 @@ function LoginAnimation() {
   return (
     <div className="login-animation" aria-hidden="true">
       <div className="saxophone-stage">
-        <img className="saxophone-layer" src="/care-companion-logo.png" alt="" />
-        <span className="music-wave wave-one" />
-        <span className="music-wave wave-two" />
-        <span className="music-wave wave-three" />
-        <span className="care-note heart">♥</span>
-        <span className="care-note pulse">⌁</span>
-        <span className="care-note cross">+</span>
-        <span className="care-note leaf">◒</span>
-        <span className="care-note dot">•</span>
+        <img className="saxophone-layer" src="/care-companion-saxophone-3d.png" alt="" />
+        <span className="care-note first-aid"><MedicalIcon type="first-aid" /></span>
+        <span className="care-note plus"><MedicalIcon type="plus" /></span>
+        <span className="care-note dumbbell"><MedicalIcon type="dumbbell" /></span>
+        <span className="care-note broken-heart"><MedicalIcon type="broken-heart" /></span>
       </div>
     </div>
+  );
+}
+
+function MedicalIcon({ type }) {
+  if (type === "first-aid") {
+    return (
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <rect x="8" y="15" width="32" height="25" rx="7" />
+        <path d="M18 15v-4a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v4" />
+        <path d="M24 21v12M18 27h12" />
+      </svg>
+    );
+  }
+  if (type === "dumbbell") {
+    return (
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M16 19v10M32 19v10M12 16v16M36 16v16M6 20v8M42 20v8M16 24h16" />
+      </svg>
+    );
+  }
+  if (type === "broken-heart") {
+    return (
+      <svg viewBox="0 0 48 48" aria-hidden="true">
+        <path d="M24 39S8 29 8 17.5C8 11.5 15.5 8 21 14l3 4 3-4c5.5-6 13-2.5 13 3.5C40 29 24 39 24 39Z" />
+        <path d="M24 18l-4 6 6 3-4 7" />
+      </svg>
+    );
+  }
+  return (
+    <svg viewBox="0 0 48 48" aria-hidden="true">
+      <path d="M24 9v30M9 24h30" />
+    </svg>
   );
 }
 
@@ -364,37 +604,65 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
   const [clientSearchOpen, setClientSearchOpen] = useState(false);
   const [recentClients, setRecentClients] = useState(clients.slice(0, 2));
   const [recentChats, setRecentChats] = useState(initialRecentChats);
+  const [activeChatId, setActiveChatId] = useState(null);
   const [answerContext, setAnswerContext] = useState(null);
   const inputRef = useRef(null);
+  const chatThreadRef = useRef(null);
   const voiceTimer = useRef(null);
+  const answerTimer = useRef(null);
   const firstName = user.name.split(" ")[0];
   const mostAskedGeneralPrompts = ["What should I do if medication is refused?", "How do I report a safeguarding concern?", "What PPE do I need for a visit?", "How do I record a missed or late visit?", "What is the moving and handling guidance?"];
   const mostAskedClientPrompts = [`What should I check first for ${selectedClient.name}?`, `What medication guidance applies to ${selectedClient.name}?`, `What are ${selectedClient.name}'s key risks?`, `Summarise ${selectedClient.name}'s care plan.`];
   const selectedClientDocs = getClientDocs(selectedClient.name);
 
-  useEffect(() => () => clearTimeout(voiceTimer.current), []);
+  useEffect(() => () => {
+    clearTimeout(voiceTimer.current);
+    clearTimeout(answerTimer.current);
+  }, []);
+
+  useEffect(() => {
+    if (!messages.length || !chatThreadRef.current) return;
+    const scrollFrame = window.requestAnimationFrame(() => {
+      chatThreadRef.current?.scrollTo({ top: chatThreadRef.current.scrollHeight, behavior: "smooth" });
+    });
+    return () => window.cancelAnimationFrame(scrollFrame);
+  }, [messages]);
 
   function ask(prompt) {
     const cleanPrompt = prompt.trim();
     if (!cleanPrompt) return;
     const chatMode = mode;
     const answer = bossyAnswerFor(chatMode, cleanPrompt);
-    setMessages((current) => [
-      ...current,
-      { from: "user", text: cleanPrompt },
-      { from: "bossy", text: answer.text, docs: answer.docs, clientFirst: answer.clientFirst },
-    ]);
-    setAnswerContext(chatMode);
-    setRecentChats((current) => [
-      {
-        id: `recent-${Date.now()}`,
-        title: cleanPrompt.length > 44 ? `${cleanPrompt.slice(0, 44)}...` : cleanPrompt,
+    const chatId = activeChatId || `recent-${Date.now()}`;
+    const userMessage = { from: "user", text: cleanPrompt };
+    const contextLabel = chatMode.type === "client" ? chatMode.client.name : "General";
+    clearTimeout(answerTimer.current);
+    setActiveChatId(chatId);
+    setMessages((current) => [...current, userMessage]);
+    setRecentChats((current) => {
+      const existing = current.find((chat) => chat.id === chatId);
+      const baseMessages = existing?.messages || messages;
+      const nextMessages = [...baseMessages, userMessage];
+      const nextChat = {
+        id: chatId,
+        title: chatSummaryTitle(nextMessages),
         mode: chatMode.type,
         clientName: chatMode.client?.name,
-        prompt: cleanPrompt,
-      },
-      ...current,
-    ]);
+        contexts: [...new Set([...(existing?.contexts || []), contextLabel])],
+        messages: nextMessages,
+      };
+      return [nextChat, ...current.filter((chat) => chat.id !== chatId)];
+    });
+    answerTimer.current = window.setTimeout(() => {
+      const bossyMessage = { from: "bossy", text: answer.text, docs: answer.docs, clientFirst: answer.clientFirst };
+      setMessages((current) => [...current, bossyMessage]);
+      setRecentChats((current) => current.map((chat) => {
+        if (chat.id !== chatId) return chat;
+        const nextMessages = [...chat.messages, bossyMessage];
+        return { ...chat, title: chatSummaryTitle(nextMessages), messages: nextMessages };
+      }));
+    }, 420);
+    setAnswerContext(chatMode);
     setQuery("");
     setRecentOpen(false);
   }
@@ -437,8 +705,10 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
 
   function resetChat() {
     clearTimeout(voiceTimer.current);
+    clearTimeout(answerTimer.current);
     setListening(false);
     setMessages([]);
+    setActiveChatId(null);
     setQuery("");
     setActiveDoc(null);
     setAnswerContext(null);
@@ -455,14 +725,13 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
     }
 
     clearTimeout(voiceTimer.current);
+    clearTimeout(answerTimer.current);
     setListening(false);
     setMode(nextMode);
     setModeOpen(false);
     setClientSearchOpen(false);
-    setMessages([
-      { from: "user", text: chat.prompt },
-      { from: "bossy", ...bossyAnswerFor(nextMode, chat.prompt) },
-    ]);
+    setMessages(chat.messages || []);
+    setActiveChatId(chat.id);
     setAnswerContext(nextMode);
     setQuery("");
     setActiveDoc(null);
@@ -476,16 +745,16 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
 
   return (
     <div className={`ai-layout bossy-page home-general ${activeDoc ? "document-open" : ""} ${mode.type === "client" ? "green-theme" : "purple-theme"}`}>
-      <section className={`home-page ${messages.length === 0 ? "home-fit" : ""}`}>
-        <header className={`home-topbar ${messages.length > 0 ? "chat-active" : ""}`}>
+      <section className={`home-page ${messages.length === 0 ? "home-fit" : "chat-live"}`}>
+        {messages.length === 0 && <header className="home-topbar">
           <div className="home-brand"><img src="/care-companion-logo.png" alt="Care Companion" /></div>
           <div className="home-spacer" />
-          {messages.length === 0 && <label className="top-select">
+          <label className="top-select">
             <select className="group-switch" value={group} onChange={(e) => setGroup(e.target.value)}>{availableGroups.map((g) => <option key={g}>{g}</option>)}</select>
             <span>Current Group</span>
-          </label>}
+          </label>
           <button className="icon-button menu-only" onClick={openMenu}><Icon name="menu" /></button>
-        </header>
+        </header>}
         {messages.length > 0 && <div className="new-chat-row"><button className="ghost new-chat-button icon-only" onClick={resetChat} aria-label="Back"><Icon name="back" /></button><button className="ghost new-chat-button icon-only" onClick={resetChat} aria-label="New chat"><Icon name="plus" /></button></div>}
         {messages.length === 0 ? (
           <section className="bossy-start">
@@ -508,14 +777,13 @@ function Home({ setPage, user, group, setGroup, availableGroups, openMenu, recen
           </section>
         ) : (
           <section className="home-chat">
-            <div className="chat-thread">
+            <div className="chat-thread" ref={chatThreadRef}>
               {messages.map((message, index) => (
                 <React.Fragment key={`${message.from}-${index}`}>
                   <ChatBubble message={message} user={user} />
                   {message.from === "bossy" && message.docs && <SourceCards docs={message.docs} setActiveDoc={setActiveDoc} clientFirst={message.clientFirst} />}
                 </React.Fragment>
               ))}
-              {answerContext?.type === "client" && <p className="priority-notice">Client-specific guidance is prioritised over general company guidance.</p>}
             </div>
             <div className="chatgpt-composer chat-bottom-composer">
               <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Ask Bossy follow up" placeholder={mode.type === "client" ? `Ask about ${mode.client.name}...` : "Ask Bossy..."} onKeyDown={(e) => e.key === "Enter" && ask(query)} />
@@ -567,17 +835,27 @@ function RecentChats({ open, setOpen, chats = [], onOpen, onDelete }) {
     <section className="section-block">
       <div className="section-title"><h2>Recent chats</h2><button className="link" onClick={() => setOpen(!open)}>{open ? "Hide" : "View All ->"}</button></div>
       {open && (
-        <div className="chat-list recent-chat-list">
-          {chats.map((chat) => (
-            <article key={chat.id} className="row-card recent-chat-card">
-              <button className="recent-chat-open" onClick={() => onOpen(chat)}>
-                <strong>{chat.title}</strong>
-                <span>{chat.mode === "client" ? chat.clientName : "General"}</span>
-              </button>
-              <button className="recent-chat-delete" onClick={() => onDelete(chat.id)} aria-label={`Delete ${chat.title}`}>×</button>
-            </article>
-          ))}
-          {chats.length === 0 && <p className="empty-state">No recent chats.</p>}
+        <div className="recent-sheet-layer" role="dialog" aria-modal="true" aria-label="Recent chats">
+          <button className="recent-sheet-backdrop" onClick={() => setOpen(false)} aria-label="Close recent chats" />
+          <div className="recent-sheet">
+            <div className="recent-sheet-handle" />
+            <div className="recent-sheet-head">
+              <h3>Recent chats</h3>
+              <button className="icon-button" onClick={() => setOpen(false)} aria-label="Close recent chats">×</button>
+            </div>
+            <div className="chat-list recent-chat-list">
+              {chats.map((chat) => (
+                <article key={chat.id} className="row-card recent-chat-card">
+                  <button className="recent-chat-open" onClick={() => onOpen(chat)}>
+                    <strong>{chat.title}</strong>
+                    <span>{chatContextLabel(chat)}</span>
+                  </button>
+                  <button className="recent-chat-delete" onClick={() => onDelete(chat.id)} aria-label={`Delete ${chat.title}`}>×</button>
+                </article>
+              ))}
+              {chats.length === 0 && <p className="empty-state">No recent chats.</p>}
+            </div>
+          </div>
         </div>
       )}
     </section>
@@ -592,18 +870,35 @@ function AIPage({ type, setPage, user, group, setGroup, availableGroups, openMen
   const [messages, setMessages] = useState([]);
   const [query, setQuery] = useState("");
   const [listening, setListening] = useState(false);
+  const chatThreadRef = useRef(null);
   const voiceTimer = useRef(null);
+  const answerTimer = useRef(null);
   const client = selectedClient || clients[0];
   const prompts = isClient ? [`What should I check first for ${client.name}?`, `${client.name} medication guidance`, `${client.name} risk assessment`, `${client.name} care plan summary`] : ["Medication refusal procedure", "Fire evacuation guidance", "Safeguarding concern", "PPE requirements"];
   const visibleClientPrompts = prompts.slice(0, 2);
 
-  useEffect(() => () => clearTimeout(voiceTimer.current), []);
+  useEffect(() => () => {
+    clearTimeout(voiceTimer.current);
+    clearTimeout(answerTimer.current);
+  }, []);
+
+  useEffect(() => {
+    if (!messages.length || !chatThreadRef.current) return;
+    const scrollFrame = window.requestAnimationFrame(() => {
+      chatThreadRef.current?.scrollTo({ top: chatThreadRef.current.scrollHeight, behavior: "smooth" });
+    });
+    return () => window.cancelAnimationFrame(scrollFrame);
+  }, [messages]);
 
   function ask(prompt) {
     const cleanPrompt = prompt.trim();
     if (!cleanPrompt) return;
     const answer = bossyAnswerFor(isClient ? { type: "client", client } : { type: "general", client: null }, cleanPrompt);
-    setMessages((m) => [...m, { from: "user", text: cleanPrompt }, { from: "bossy", text: answer.text, docs: answer.docs, clientFirst: answer.clientFirst }]);
+    clearTimeout(answerTimer.current);
+    setMessages((m) => [...m, { from: "user", text: cleanPrompt }]);
+    answerTimer.current = window.setTimeout(() => {
+      setMessages((m) => [...m, { from: "bossy", text: answer.text, docs: answer.docs, clientFirst: answer.clientFirst }]);
+    }, 420);
     setQuery("");
     setRecentOpen(true);
   }
@@ -640,6 +935,7 @@ function AIPage({ type, setPage, user, group, setGroup, availableGroups, openMen
 
   function resetChat() {
     clearTimeout(voiceTimer.current);
+    clearTimeout(answerTimer.current);
     setListening(false);
     setMessages([]);
     setQuery("");
@@ -653,16 +949,16 @@ function AIPage({ type, setPage, user, group, setGroup, availableGroups, openMen
 
   return (
     <div className={`ai-layout bossy-page home-general ${activeDoc ? "document-open" : ""} ${isClient ? "green-theme" : "purple-theme"}`}>
-      <section className={`home-page ${messages.length === 0 ? "home-fit" : ""}`}>
-        <header className={`home-topbar ${messages.length > 0 ? "chat-active" : ""}`}>
+      <section className={`home-page ${messages.length === 0 ? "home-fit" : "chat-live"}`}>
+        {messages.length === 0 && <header className="home-topbar">
           <div className="home-brand"><img src="/care-companion-logo.png" alt="Care Companion" /></div>
           <div className="home-spacer" />
-          {messages.length === 0 && <label className="top-select">
+          <label className="top-select">
             <select className="group-switch" value={group} onChange={(e) => setGroup(e.target.value)}>{availableGroups.map((g) => <option key={g}>{g}</option>)}</select>
             <span>Current Group</span>
-          </label>}
+          </label>
           <button className="icon-button menu-only" onClick={openMenu}><Icon name="menu" /></button>
-        </header>
+        </header>}
         {messages.length > 0 && <div className="new-chat-row"><button className="ghost new-chat-button icon-only" onClick={backToStart} aria-label="Back"><Icon name="back" /></button><button className="ghost new-chat-button icon-only" onClick={resetChat} aria-label="New chat"><Icon name="plus" /></button></div>}
         {messages.length === 0 ? (
           <section className="bossy-start">
@@ -683,14 +979,13 @@ function AIPage({ type, setPage, user, group, setGroup, availableGroups, openMen
           </section>
         ) : (
           <section className="home-chat">
-            <div className="chat-thread">
+            <div className="chat-thread" ref={chatThreadRef}>
               {messages.map((message, index) => (
                 <React.Fragment key={`${message.from}-${index}`}>
                   <ChatBubble message={message} user={user} />
                   {message.from === "bossy" && message.docs && <SourceCards docs={message.docs} setActiveDoc={setActiveDoc} clientFirst={message.clientFirst} />}
                 </React.Fragment>
               ))}
-              <p className="priority-notice">Client-specific guidance is prioritised over general company guidance.</p>
             </div>
             <div className="chatgpt-composer chat-bottom-composer">
               <input value={query} onChange={(e) => setQuery(e.target.value)} aria-label="Ask Bossy follow up" placeholder={`Ask about ${client.name}...`} onKeyDown={(e) => e.key === "Enter" && ask(query)} />
@@ -783,18 +1078,89 @@ function DocumentPanel({ doc, close, ack = {}, setAck }) {
   );
 }
 
-function Library({ type, docs, ack, setAck, activeDoc, setActiveDoc, selectedClient, setSelectedClient }) {
+function Library({ type, docs, ack, setAck, activeDoc, setActiveDoc, selectedClient, setSelectedClient, group, setGroup, availableGroups = groups, openMenu, setPage }) {
   const [query, setQuery] = useState("");
-  const cats = type === "general" ? ["Policies", "Medication", "Safeguarding", "Health & Safety", "Moving & Handling", "HR", "Complex Care"] : ["Care Plan", "Risk Assessment", "Medication Plan", "Communication Plan", "Nutrition Plan", "Seizure Plan", "Supporting Documents"];
-  const filtered = docs.filter((d) => d.title.toLowerCase().includes(query.toLowerCase()) || d.category.toLowerCase().includes(query.toLowerCase()));
+  const generalFolders = [
+    { name: "All Documents", icon: "documents", match: () => true },
+    { name: "Business Management", icon: "business", match: (doc) => ["Policies", "HR"].includes(doc.category) || doc.title.toLowerCase().includes("policy") },
+    { name: "Care", icon: "care", match: (doc) => ["Moving & Handling", "Medication"].includes(doc.category) },
+    { name: "Children & Young People", icon: "children", match: (doc) => doc.category.includes("Children") },
+    { name: "Complex & Clinical Guidance", icon: "clinical", match: (doc) => ["Medication", "Complex Care", "Moving & Handling"].includes(doc.category) },
+    { name: "Health & Safety", icon: "safety", match: (doc) => doc.category === "Health & Safety" },
+    { name: "Human Resources", icon: "hr", match: (doc) => doc.category === "HR" },
+    { name: "Paediatric Guidance", icon: "paediatric", match: (doc) => doc.category.includes("Paediatric") },
+    { name: "Safeguarding", icon: "safeguarding", match: (doc) => doc.category === "Safeguarding" },
+    { name: "Supporting Documents", icon: "book", match: (doc) => doc.category === "Supporting Documents" },
+  ];
+  const clientFolders = [
+    { name: "Care Plan", icon: "care", match: (doc) => doc.category === "Care Plan" },
+    { name: "Risk Assessment", icon: "risk", match: (doc) => doc.category === "Risk Assessment" },
+    { name: "Medication Plan", icon: "medication", match: (doc) => doc.category === "Medication Plan" },
+    { name: "Communication Plan", icon: "communication", match: (doc) => doc.category === "Communication Plan" },
+    { name: "Nutrition Plan", icon: "nutrition", match: (doc) => doc.category === "Nutrition Plan" },
+    { name: "Seizure Plan", icon: "seizure", match: (doc) => doc.category === "Seizure Plan" },
+    { name: "Supporting Documents", icon: "book", match: (doc) => doc.category === "Supporting Documents" },
+  ];
+  const folders = type === "general" ? generalFolders : clientFolders;
+  const [activeFolder, setActiveFolder] = useState(folders[0].name);
+  const [folderOpen, setFolderOpen] = useState(false);
+  const selectedFolder = folders.find((folder) => folder.name === activeFolder) || folders[0];
+  const folderDocs = docs.filter((doc) => selectedFolder.match(doc));
+  const filtered = folderDocs.filter((d) => d.title.toLowerCase().includes(query.toLowerCase()) || d.category.toLowerCase().includes(query.toLowerCase()));
+  const visibleFolders = folders.filter((folder) => {
+    const folderMatches = folder.name.toLowerCase().includes(query.toLowerCase());
+    const documentMatches = docs.some((doc) => folder.match(doc) && (doc.title.toLowerCase().includes(query.toLowerCase()) || doc.category.toLowerCase().includes(query.toLowerCase())));
+    return !query || folderMatches || documentMatches;
+  });
+  function openFolder(folderName) {
+    setActiveFolder(folderName);
+    setFolderOpen(true);
+  }
   return (
     <div className="ai-layout">
-      <section className="chat-pane">
-        <div className="page-head"><span className="eyebrow">{type === "client" ? "Client-specific documents" : "Company-wide documents"}</span><h1>{type === "client" ? `${selectedClient?.name || "Client"} Library` : "General Library"}</h1></div>
+      <section className="chat-pane library-pane">
+        <header className="library-topbar">
+          <button className="ask-bossy-chip library-primary-bossy" onClick={() => setPage?.("home")}><img src="/care-companion-logo.png" alt="" />Ask Bossy</button>
+          <div className="library-actions">
+            <button className="icon-button menu-only" onClick={openMenu} aria-label="Open menu"><Icon name="menu" /></button>
+          </div>
+          <div className="search library-top-search"><Icon name="search" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={type === "client" ? "Search within client documents" : "Search company documents"} /></div>
+        </header>
         {type === "client" && <div className="category-row">{clients.slice(0, 3).map((client) => <button key={client.name} className={selectedClient?.name === client.name ? "selected" : ""} onClick={() => setSelectedClient(client)}>{client.name}</button>)}</div>}
-        <div className="search"><Icon name="search" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={type === "client" ? "Search within client documents" : "Search company documents"} /></div>
-        <div className="category-row">{cats.map((c) => <button key={c}>{c}</button>)}</div>
-        <div className="doc-list">{filtered.map((doc) => <DocumentRow key={doc.id} doc={doc} ack={ack} setAck={setAck} setActiveDoc={setActiveDoc} />)}</div>
+        <div className="library-title-row">
+          <LibraryFolderArt tone={type === "client" ? "client" : "general"} icon={type === "client" ? "documents" : "book"} />
+          <div><span className="eyebrow">{type === "client" ? "Client-specific documents" : "Company-wide documents"}</span><h1>{type === "client" ? `${selectedClient?.name || "Client"} Library` : "General Library"}</h1></div>
+        </div>
+        {!folderOpen ? (
+          <div className={`library-folder-grid ${type === "client" ? "client-folders" : ""}`}>
+            {visibleFolders.map((folder) => {
+              const count = docs.filter((doc) => folder.match(doc)).length;
+              return (
+                <button key={folder.name} className="library-folder-card" onClick={() => openFolder(folder.name)}>
+                  <LibraryFolderArt tone={type === "client" ? "client" : "general"} icon={folder.icon} />
+                  <strong>{folder.name}</strong>
+                  <span>{count} {count === 1 ? "document" : "documents"}</span>
+                </button>
+              );
+            })}
+            {visibleFolders.length === 0 && <p className="empty-state">No folders match your search.</p>}
+          </div>
+        ) : (
+          <>
+            <div className="library-folder-head">
+              <button className="ghost folder-back" onClick={() => setFolderOpen(false)}><Icon name="back" /> Folders</button>
+              <div>
+                <span className="eyebrow">{type === "client" ? "Client folder" : "Company-wide documents"}</span>
+                <h2>{selectedFolder.name}</h2>
+              </div>
+              <span>{filtered.length} {filtered.length === 1 ? "document" : "documents"}</span>
+            </div>
+            <div className="doc-list">
+              {filtered.map((doc) => <DocumentRow key={doc.id} doc={doc} ack={ack} setAck={setAck} setActiveDoc={setActiveDoc} />)}
+              {filtered.length === 0 && <p className="empty-state">No documents in this folder yet.</p>}
+            </div>
+          </>
+        )}
       </section>
       <DocumentPanel doc={activeDoc} close={() => setActiveDoc(null)} ack={ack} setAck={setAck} />
     </div>
