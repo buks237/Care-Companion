@@ -88,6 +88,31 @@ No documents open in a new browser tab.
 
 Recent chats can be expanded from the Home page. Opening a recent client chat restores that conversation in the correct client context unless the user has deleted it from the mock history.
 
+Recent chats are now shown as a bottom sheet. Each recent chat keeps the full conversation thread from the first question through the latest reply. The visible recent-chat title is generated from the first question, for example `Toby first checks`.
+
+## Libraries
+
+The General Library and Client Library use folder-style navigation inspired by professional care knowledge systems.
+
+General Library folders include:
+
+- All Documents
+- Business Management
+- Care
+- Children & Young People
+- Complex & Clinical Guidance
+- Health & Safety
+- Human Resources
+- Paediatric Guidance
+- Safeguarding
+- Supporting Documents
+
+Each folder is shown as a branded picture tile with a unique Care Companion-style icon. Clicking a folder opens an in-app folder view rather than a new browser tab. The folder view keeps the library title, search bar, document list, embedded document panel, source highlighting, and read/acknowledgement controls.
+
+The Library header includes an Ask Bossy button, a search bar, and a menu button. The group selector is intentionally not shown on the Library page.
+
+Client Library uses the same folder pattern with client-specific document folders such as Care Plan, Risk Assessment, Medication Plan, Communication Plan, Nutrition Plan, Seizure Plan, and Supporting Documents.
+
 ## UI Polish
 
 The prototype includes current visual refinements:
@@ -96,8 +121,9 @@ The prototype includes current visual refinements:
 - Faint fixed Care Companion watermark on Home and chat pages
 - Header group switcher hidden after a chat starts to avoid overlap
 - Icon-only Back and New chat controls in active conversations
-- Scrollable recent chat history
-- A 5-second login animation using the saxophone logo mark with animated care symbols and wave lines coming out of the saxophone
+- Recent chats shown in a scrollable bottom sheet
+- A 5-second login animation using the saxophone logo mark with animated care symbols coming out of the saxophone
+- Folder-based library pages with premium healthcare-style picture icons
 
 ## Current Status
 
