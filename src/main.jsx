@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./styles.css";
+import { clientSlug, documentVersion, documentIdentity, documentAckKey } from "./legacy/documentIdentity.mjs";
 
 const groups = ["Phoenix All Care", "Bluebird Care", "Spire Home Care"];
 const clients = [
@@ -106,27 +107,6 @@ function generalFolderMatches(folderName, doc) {
   if (folderName === "Safeguarding") return doc.category === "Safeguarding";
   if (folderName === "Supporting Documents") return doc.category === "Supporting Documents";
   return doc.category === folderName;
-}
-
-function clientSlug(name) {
-  return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-}
-
-function documentVersion(doc) {
-  return doc.version || doc.updatedAt || doc.title.match(/\bv\d+(?:\.\d+)?\b/i)?.[0]?.toLowerCase() || "v1";
-}
-
-function documentIdentity(doc) {
-  const owner = doc.client ? clientSlug(doc.client) : "general";
-  const title = doc.title
-    .replace(/\.pdf$/i, "")
-    .replace(/\bv\d+(?:\.\d+)?\b/gi, "")
-    .trim();
-  return `${owner}:${clientSlug(title || doc.id || "document")}`;
-}
-
-function documentAckKey(doc) {
-  return `${documentIdentity(doc)}:${documentVersion(doc)}`;
 }
 
 function iconForFolderName(name, offset = 0) {
